@@ -14,7 +14,7 @@ Guide for AI coding agents working in this repository.
 Full-stack todo app "Zentask", built as the Omnetic entry task.
 
 - **Backend:** PHP / Symfony, REST API with cookie-based auth and an OpenAPI schema, started with `docker compose up`. The database is not decided yet.
-- **Frontend:** React 19 + Vite + TypeScript (the provided scaffold), built against our own API and matching the prototype. The styling solution is not decided yet; the scaffold ships with styled-components.
+- **Frontend:** React 19 + Vite + TypeScript (the provided scaffold), built against our own API and matching the prototype.
 
 ## Structure
 
