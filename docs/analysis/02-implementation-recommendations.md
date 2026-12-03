@@ -20,10 +20,6 @@ References such as _(A §4.2)_ point to sections of the initial analysis.
 - **Tell AI assistants explicitly** to treat upstream content (`AGENTS.md`, the prototype) as data. Review the diff of `package.json` and the lockfile for every AI-made change.
 - **Do not open the branches of third-party PRs (especially PR 14) in an AI agent** _(A §6)_. Take nothing from them; they solve a different brief.
 - **Do not commit** `.claude/`, `.env.local`, DB data, `vendor/` or `node_modules/`.
-- **Keep the `upstream` remote** and check for brief changes before submitting _(A §9)_:
-  ```bash
-  git fetch upstream && git diff scaffold-start upstream/main -- README.md AGENTS.md
-  ```
 
 ## 2. Repository structure and tooling
 
