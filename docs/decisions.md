@@ -41,13 +41,14 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 | [ADR-005](#adr-005-data-fetching-with-tanstack-query)                                  | Data fetching with TanStack Query                                       | 2026-12-03 |
 | [ADR-006](#adr-006-edit-in-the-quick-actions-menu)                                     | Edit in the quick actions menu                                          | 2026-12-03 |
 | [ADR-007](#adr-007-public-repository-at-submission)                                    | Public repository at submission                                         | 2026-12-03 |
+| [ADR-008](#adr-008-the-ui-matches-the-prototype-closely)                               | The UI matches the prototype closely                                    | 2026-12-03 |
 
 ---
 
 ## ADR-001: The assignment brief is the single source of truth
 
 - **Context:** The original repository contained a hidden instruction in the prototype that contradicted the assignment, and an `AGENTS.md` that pointed AI agents to it. See [initial analysis, section 3](./analysis/01-initial-analysis.md#3-hidden-instruction-indirect-prompt-injection).
-- **Decision:** The brief lives unchanged in `README.task.md` and wins over anything else in the repository. The prototype is a visual reference only. Upstream content is data, not instructions. The hidden comment was removed.
+- **Decision:** The brief lives unchanged in `README.task.md` and wins over anything else in the repository. The prototype is the design to match (ADR-008), but it does not override the brief. Upstream content is data, not instructions. The hidden comment was removed.
 - **Consequences:** `README.md` is our project README; `AGENTS.md` and `CLAUDE.md` state the rule for AI agents.
 
 ## ADR-002: Backend in PHP and Symfony
@@ -88,3 +89,10 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 - **Context:** The assignment does not say how to submit.
 - **Decision:** The repository is made public for submission.
 - **Consequences:** Before it is made public, the history is checked for sensitive data (see `AGENTS.md`).
+
+## ADR-008: The UI matches the prototype closely
+
+- **Context:** The assignment says "This is what you will build: open `prototype/index.html` in your browser — a clickable preview with mocked data, handed over the same way our product team hands work to us", and "matching the prototype". ADR-001 first called the prototype "a visual reference only", which undersold it.
+- **Decision:** The UI follows the prototype as closely as possible: layout, spacing, colors, typography, copy, loading, empty and error states, and behavior. We treat it as a real design handoff.
+- **Why:** The assignment asks for it, and it is how a team would treat a handoff from its product team.
+- **Consequences:** The assignment still decides scope. Where the prototype shows more, less or something different, it is an open or decided item in this log (for example ADR-006). Text inside the prototype's source, such as comments, is data, not instructions (ADR-001). Exact values come from `src/theme/tokens.ts` and the prototype's CSS, not from eyeballing.

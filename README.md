@@ -14,7 +14,7 @@ Work in progress. Setup instructions and the location of the OpenAPI schema will
 - [docs/analysis/01-initial-analysis.md](./docs/analysis/01-initial-analysis.md): findings about the original scaffold
 - [docs/analysis/02-implementation-recommendations.md](./docs/analysis/02-implementation-recommendations.md): recommendations for the implementation
 - [docs/decisions.md](./docs/decisions.md): decision log (ADR) and the tracker of open decisions
-- [prototype/index.html](./prototype/index.html): the clickable prototype (visual reference)
+- [prototype/index.html](./prototype/index.html): the clickable prototype (the design to match)
 
 ## Notes
 
