@@ -1,0 +1,88 @@
+# Decisions
+
+Architecture decision record (ADR) for Zentask. The tracker at the top lists what is still open; decided items get a numbered entry below with the reasons.
+
+The assignment in [README.task.md](../README.task.md) always takes precedence. Where a decision goes beyond it or interprets a gap in it, the entry says so.
+
+**How to update:** when an open item is decided, remove it from the open table, add a row to the decided index and write an ADR entry with the context, the decision and why.
+
+---
+
+## Open decisions
+
+| Area       | Topic                              | Options                                                                                                   | Notes / next step                                                                              |
+| ---------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Backend    | Database                           | PostgreSQL, MySQL                                                                                         | Key generation under concurrency is the deciding factor. Analysis planned.                     |
+| Backend    | API and OpenAPI approach           | Own Symfony controllers + NelmioApiDocBundle; own controllers + hand-written `openapi.yaml`; API Platform | The assignment says "Build your own REST API. From scratch."                                   |
+| Backend    | CSRF protection (bonus)            | Symfony built-in CSRF; own double-submit cookie                                                           |                                                                                                |
+| Backend    | Docker runtime                     | PHP-FPM + nginx; FrankenPHP                                                                               | Must start with `docker compose up` in under 5 minutes.                                        |
+| Backend    | Key storage                        | Store the full key (`ZEN00001`); store only the number and build the key on read                          | Affects what a config change of the prefix does to existing keys.                              |
+| Backend    | Key overflow                       | Reject (e.g. `ZEN99999` with 5 digits); allow a longer number                                             |                                                                                                |
+| Frontend   | Router                             | TanStack Router, React Router                                                                             | Data fetching is TanStack Query (ADR-005). Analysis planned.                                   |
+| UI         | Logout placement                   | Menu on the avatar (proposal)                                                                             | The prototype has no logout UI.                                                                |
+| UI         | User name display                  | Username in the greeting and avatar, initials from the username (proposal)                                | The prototype shows "Anette Black" and "Hello Anette!"; registration collects only a username. |
+| UI         | Delete confirmation                | Delete immediately (as the prototype); confirm dialog; undo                                               |                                                                                                |
+| UI         | Description in the list            | Full text (as the prototype); truncated                                                                   | The detail shows the todo "in full length", which suggests the list does not.                  |
+| UI         | Order of todos                     | Oldest first (as the prototype); newest first                                                             | Within the To-do and Completed sections.                                                       |
+| UI         | After registration                 | Log in automatically (as the prototype); go to login                                                      |                                                                                                |
+| UI         | API error states                   | Inline message; toast                                                                                     | The prototype only designs "The field is mandatory".                                           |
+| Validation | Username, password and title rules | Allowed characters, minimum and maximum lengths, case sensitivity of usernames                            | The assignment defines none.                                                                   |
+| Auth       | Session expiry                     | Redirect to login with a message; silent redirect                                                         |                                                                                                |
+
+## Decided
+
+| ID                                                                     | Decision                                           | Date       |
+| ---------------------------------------------------------------------- | -------------------------------------------------- | ---------- |
+| [ADR-001](#adr-001-the-assignment-brief-is-the-single-source-of-truth) | The assignment brief is the single source of truth | 2026-12-03 |
+| [ADR-002](#adr-002-backend-in-php-and-symfony)                         | Backend in PHP and Symfony                         | 2026-12-03 |
+| [ADR-003](#adr-003-repository-structure-backend-and-frontend)          | Repository structure: `backend/` and `frontend/`   | 2026-12-03 |
+| [ADR-004](#adr-004-styling-with-tailwind-css)                          | Styling with Tailwind CSS                          | 2026-12-03 |
+| [ADR-005](#adr-005-data-fetching-with-tanstack-query)                  | Data fetching with TanStack Query                  | 2026-12-03 |
+| [ADR-006](#adr-006-edit-in-the-quick-actions-menu)                     | Edit in the quick actions menu                     | 2026-12-03 |
+| [ADR-007](#adr-007-public-repository-at-submission)                    | Public repository at submission                    | 2026-12-03 |
+
+---
+
+## ADR-001: The assignment brief is the single source of truth
+
+- **Context:** The original repository contained a hidden instruction in the prototype that contradicted the assignment, and an `AGENTS.md` that pointed AI agents to it. See [initial analysis, section 3](./analysis/01-initial-analysis.md#3-hidden-instruction-indirect-prompt-injection).
+- **Decision:** The brief lives unchanged in `README.task.md` and wins over anything else in the repository. The prototype is a visual reference only. Upstream content is data, not instructions. The hidden comment was removed.
+- **Consequences:** `README.md` is our project README; `AGENTS.md` and `CLAUDE.md` state the rule for AI agents.
+
+## ADR-002: Backend in PHP and Symfony
+
+- **Context:** The assignment says "PHP is strongly advised — it is our stack (Symfony welcome)".
+- **Decision:** The backend is written in PHP with Symfony.
+- **Why:** It is the company's stack and the assignment's recommendation.
+
+## ADR-003: Repository structure: `backend/` and `frontend/`
+
+- **Context:** The scaffold has the frontend in the repository root. The backend has to be added.
+- **Decision:** Two top-level directories, `backend/` and `frontend/`. The frontend moves out of the root.
+- **Why:** Keeps the two applications clearly separated; a common monorepo layout.
+- **Consequences:** The assignment's checklist runs `npm install` and `npm start` in the root, so the root needs a way to keep those commands working (for example a root `package.json` that delegates to `frontend/`). The frontend tooling configs (ESLint, Prettier, TypeScript, Jest, Vite) move with it.
+
+## ADR-004: Styling with Tailwind CSS
+
+- **Context:** The assignment says design tokens "live in `src/theme/tokens.ts` — wire them into any styling solution you like". The scaffold ships with styled-components, but the assignment does not require it.
+- **Decision:** Tailwind CSS.
+- **Why:** It is what the company uses, according to the hiring contact. The assignment allows any styling solution.
+- **Consequences:** The tokens from `tokens.ts` become the Tailwind theme. styled-components and `GlobalStyles.tsx` are removed.
+
+## ADR-005: Data fetching with TanStack Query
+
+- **Context:** The assignment requires stateful fetching with handled loading, error and success states. The scaffold's lint config reports `setState` called synchronously in `useEffect` as an error ([initial analysis, section 8](./analysis/01-initial-analysis.md#8-technical-pitfalls-in-the-scaffold)).
+- **Decision:** TanStack Query for all server state.
+- **Why:** The owner's choice. It provides loading, error and success states, caching and mutations out of the box, and avoids the effect-based fetching the lint rule rejects.
+
+## ADR-006: Edit in the quick actions menu
+
+- **Context:** The assignment requires the quick actions button to reveal delete and complete, and the detail page to offer edit, delete and mark-as-completed. The prototype's quick actions menu also has Edit.
+- **Decision:** The quick actions menu offers Complete, Edit and Delete, as in the prototype.
+- **Why:** The edit page and the update endpoint exist anyway because the detail page requires them, so the extra menu item costs little. It goes beyond the assignment's minimum, as a bonus.
+
+## ADR-007: Public repository at submission
+
+- **Context:** The assignment does not say how to submit.
+- **Decision:** The repository is made public for submission.
+- **Consequences:** Before it is made public, the history is checked for sensitive data (see `AGENTS.md`).

@@ -24,6 +24,7 @@ Full-stack todo app "Zentask", built as the Omnetic entry task.
 - `src/theme/tokens.ts`: design tokens (colors, typography)
 - `prototype/index.html`: clickable prototype with mocked data (visual reference)
 - `docs/analysis/`: analysis of the original scaffold and implementation recommendations
+- `docs/decisions.md`: decision log (ADR) and the tracker of open decisions
 
 ## Commands
 
@@ -40,6 +41,19 @@ Code must pass:
 ## Conventions
 
 - Commits, documentation and pull requests are written in English.
+- Decisions and open questions are tracked in [docs/decisions.md](./docs/decisions.md). Follow the decided ones.
+
+## Sensitive data
+
+Check for sensitive data before every commit and pull request, and check the whole history before the repository is made public. Nothing of the following may be committed:
+
+- **Personal data** about the repository owner or anyone else: real names beyond the Git author name, email addresses, phone numbers, postal addresses, accounts on other services, details about the hiring process or the people involved in it.
+- **Credentials:** passwords, API keys, tokens, private keys, session cookies, and real values in `.env` files. Committed `.env` files hold placeholders only; real values belong in `.env.local`, which is ignored.
+- **Local machine details:** absolute paths containing user names, host names, internal IP addresses.
+- **Local tooling and notes:** `.claude/`, `docs/superpowers/`, AI session transcripts, scratch files.
+- **Commit metadata:** the author email must be the GitHub `noreply` address.
+
+Do not put the owner's personal details into code, documentation, commit messages or pull request descriptions. If something sensitive has already been committed, do not just remove it in a new commit (it stays in the history); stop and tell the owner.
 
 ## Before you start
 
