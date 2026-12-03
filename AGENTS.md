@@ -47,7 +47,7 @@ Code must pass:
 
 Check for sensitive data before every commit and pull request, and check the whole history before the repository is made public. Nothing of the following may be committed:
 
-- **Personal data** about the repository owner or anyone else: real names beyond the Git author name, email addresses, phone numbers, postal addresses, accounts on other services, details about the hiring process or the people involved in it.
+- **Personal data** about the repository owner or anyone else, for example real names, email addresses, phone numbers, postal addresses, accounts on other services, or details about the hiring process and the people involved in it. The only exception is the author name in Git commit metadata.
 - **Credentials:** passwords, API keys, tokens, private keys, session cookies, and real values in `.env` files. Committed `.env` files hold placeholders only; real values belong in `.env.local`, which is ignored.
 - **Local machine details:** absolute paths containing user names, host names, internal IP addresses.
 - **Local tooling and notes:** `.claude/`, `docs/superpowers/`, AI session transcripts, scratch files.
