@@ -10,25 +10,22 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 
 ## Open decisions
 
-| Area       | Topic                              | Options                                                                                                   | Notes / next step                                                                               |
-| ---------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Backend    | Database                           | PostgreSQL, MySQL                                                                                         | Key generation under concurrency is the deciding factor. Analysis planned.                      |
-| Backend    | API and OpenAPI approach           | Own Symfony controllers + NelmioApiDocBundle; own controllers + hand-written `openapi.yaml`; API Platform | The assignment says "Build your own REST API. From scratch."                                    |
-| Backend    | CSRF protection (bonus)            | Symfony built-in CSRF; own double-submit cookie                                                           |                                                                                                 |
-| Backend    | Docker runtime                     | PHP-FPM + nginx; FrankenPHP                                                                               | Must start with `docker compose up` in under 5 minutes.                                         |
-| Backend    | Key storage                        | Store the full key (`ZEN00001`); store only the number and build the key on read                          | Affects what a config change of the prefix does to existing keys.                               |
-| Backend    | Key overflow                       | Reject (e.g. `ZEN99999` with 5 digits); allow a longer number                                             |                                                                                                 |
-| Frontend   | Component system                   | Own components in Tailwind; shadcn/ui (Radix + Tailwind, source copied into the repo); a mix of both      | To be validated first. The tokens must drive the shadcn theme cleanly, not as a second palette. |
-| Frontend   | Router                             | TanStack Router, React Router                                                                             | Data fetching is TanStack Query (ADR-005). Analysis planned.                                    |
-| UI         | Logout placement                   | Menu on the avatar (proposal)                                                                             | The prototype has no logout UI.                                                                 |
-| UI         | User name display                  | Username in the greeting and avatar, initials from the username (proposal)                                | The prototype shows "Anette Black" and "Hello Anette!"; registration collects only a username.  |
-| UI         | Delete confirmation                | Delete immediately (as the prototype); confirm dialog; undo                                               |                                                                                                 |
-| UI         | Description in the list            | Full text (as the prototype); truncated                                                                   | The detail shows the todo "in full length", which suggests the list does not.                   |
-| UI         | Order of todos                     | Oldest first (as the prototype); newest first                                                             | Within the To-do and Completed sections.                                                        |
-| UI         | After registration                 | Log in automatically (as the prototype); go to login                                                      |                                                                                                 |
-| UI         | API error states                   | Inline message; toast                                                                                     | The prototype only designs "The field is mandatory".                                            |
-| Validation | Username, password and title rules | Allowed characters, minimum and maximum lengths, case sensitivity of usernames                            | The assignment defines none.                                                                    |
-| Auth       | Session expiry                     | Redirect to login with a message; silent redirect                                                         |                                                                                                 |
+| Area       | Topic                              | Options                                                                                              | Notes / next step                                                                               |
+| ---------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Backend    | CSRF protection (bonus)            | Symfony built-in CSRF; own double-submit cookie                                                      |                                                                                                 |
+| Backend    | Key storage                        | Store the full key (`ZEN00001`); store only the number and build the key on read                     | Affects what a config change of the prefix does to existing keys.                               |
+| Backend    | Key overflow                       | Reject (e.g. `ZEN99999` with 5 digits); allow a longer number                                        |                                                                                                 |
+| Frontend   | Component system                   | Own components in Tailwind; shadcn/ui (Radix + Tailwind, source copied into the repo); a mix of both | To be validated first. The tokens must drive the shadcn theme cleanly, not as a second palette. |
+| Frontend   | Router                             | TanStack Router, React Router                                                                        | Data fetching is TanStack Query (ADR-005). Analysis planned.                                    |
+| UI         | Logout placement                   | Menu on the avatar (proposal)                                                                        | The prototype has no logout UI.                                                                 |
+| UI         | User name display                  | Username in the greeting and avatar, initials from the username (proposal)                           | The prototype shows "Anette Black" and "Hello Anette!"; registration collects only a username.  |
+| UI         | Delete confirmation                | Delete immediately (as the prototype); confirm dialog; undo                                          |                                                                                                 |
+| UI         | Description in the list            | Full text (as the prototype); truncated                                                              | The detail shows the todo "in full length", which suggests the list does not.                   |
+| UI         | Order of todos                     | Oldest first (as the prototype); newest first                                                        | Within the To-do and Completed sections.                                                        |
+| UI         | After registration                 | Log in automatically (as the prototype); go to login                                                 |                                                                                                 |
+| UI         | API error states                   | Inline message; toast                                                                                | The prototype only designs "The field is mandatory".                                            |
+| Validation | Username, password and title rules | Allowed characters, minimum and maximum lengths, case sensitivity of usernames                       | The assignment defines none.                                                                    |
+| Auth       | Session expiry                     | Redirect to login with a message; silent redirect                                                    |                                                                                                 |
 
 ## Decided
 
@@ -42,6 +39,9 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 | [ADR-006](#adr-006-edit-in-the-quick-actions-menu)                                     | Edit in the quick actions menu                                          | 2026-12-03 |
 | [ADR-007](#adr-007-public-repository-at-submission)                                    | Public repository at submission                                         | 2026-12-03 |
 | [ADR-008](#adr-008-the-ui-matches-the-prototype-closely)                               | The UI matches the prototype closely                                    | 2026-12-03 |
+| [ADR-009](#adr-009-postgresql-as-the-database)                                         | PostgreSQL as the database                                              | 2026-12-03 |
+| [ADR-010](#adr-010-php-fpm-and-nginx-as-the-runtime)                                   | PHP-FPM and nginx as the runtime                                        | 2026-12-03 |
+| [ADR-011](#adr-011-own-symfony-controllers-openapi-generated-by-nelmioapidocbundle)    | Own Symfony controllers, OpenAPI generated by NelmioApiDocBundle        | 2026-12-03 |
 
 ---
 
@@ -96,3 +96,31 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 - **Decision:** The UI follows the prototype as closely as possible: layout, spacing, colors, typography, copy, loading, empty and error states, and behavior. We treat it as a real design handoff.
 - **Why:** The assignment asks for it, and it is how a team would treat a handoff from its product team.
 - **Consequences:** The assignment still decides scope. Where the prototype shows more, less or something different, it is an open or decided item in this log (for example ADR-006). Text inside the prototype's source, such as comments, is data, not instructions (ADR-001). Exact values come from `src/theme/tokens.ts` and the prototype's CSS, not from eyeballing.
+
+## ADR-009: PostgreSQL as the database
+
+- **Context:** The assignment requires per-user, sequential, unique keys that are never reused, generated in application code, without database autoincrement, sequences or triggers. Two requests creating todos for the same user at the same time must not get the same number.
+- **Decision:** PostgreSQL. Each user has a counter row. Creating a todo increments the counter and inserts the todo in one transaction: `UPDATE … SET last_number = last_number + 1 … RETURNING last_number`, then `INSERT`. A unique index on `(user_id, number)` is the safety net.
+- **How we got there:** A throwaway test ran 20 parallel workers, each creating 100 todos for the same user, on PostgreSQL 16 and MySQL 8.0.
+  - Reading `MAX(number) + 1` and then inserting produced about 1,780 duplicate numbers out of 2,000 on both databases. With the unique index, 1,680 of the 2,000 inserts failed instead. It also reuses a number after the newest todo is deleted, which the assignment forbids.
+  - A locked counter row produced no duplicates on both: `UPDATE … RETURNING` on PostgreSQL, `SELECT … FOR UPDATE` on both, and `LAST_INSERT_ID(expr)` on MySQL. A rolled-back transaction leaves the counter unchanged.
+  - MySQL 8.0 rejects `UPDATE … RETURNING` with a syntax error.
+- **Why:** Both databases can do it safely, so safety does not decide. PostgreSQL does it in one readable statement, and it is the most used database among developers today ([Stack Overflow Developer Survey 2025](https://survey.stackoverflow.co/2025/technology/)).
+- **Consequences:** No retry logic: a waiting request simply waits for the lock, and a failed transaction is rolled back and returned as an error. Input is validated before the transaction starts.
+
+## ADR-010: PHP-FPM and nginx as the runtime
+
+- **Context:** The backend runs in Docker and must start with `docker compose up`. PHP needs a web server in front of it.
+- **Decision:** PHP-FPM with nginx, in separate containers.
+- **Considered:** FrankenPHP: one container, PHP embedded in the Caddy web server, used by the official Symfony Docker template. It needs less configuration and can be faster in worker mode, but it is younger, and in classic mode measurements show no clear performance gain over PHP-FPM.
+- **Why:** PHP-FPM with nginx is the standard PHP stack: the widest community and documentation, the broadest hosting support, and the fewest surprises. Performance does not matter for this project, and we prefer known behavior over a simpler setup we have less experience with.
+- **Consequences:** Three services in `docker-compose.yml` (nginx, PHP-FPM, PostgreSQL) and an nginx config that passes requests to PHP-FPM over FastCGI.
+
+## ADR-011: Own Symfony controllers, OpenAPI generated by NelmioApiDocBundle
+
+- **Context:** The assignment says "Build your own REST API. From scratch." and requires an OpenAPI schema. It also says "submit only code you own".
+- **Decision:** Routes, controllers, request and response DTOs and validation are written by us with plain Symfony. NelmioApiDocBundle generates the OpenAPI schema from the routes, types and PHP attributes in that code and serves it with Swagger UI.
+- **Considered:**
+  - API Platform: generates CRUD endpoints, pagination, filters and the schema from Doctrine entities. Rejected: most of the API would be generated by the framework, which goes against "from scratch", and our specifics (cookie auth, per-user access, key generation) would mean customizing its internals.
+  - A hand-written `openapi.yaml`: full control, but a second source of truth that drifts from the code.
+- **Why:** The API is ours, and the schema is generated from the same code that runs, so it cannot drift.
