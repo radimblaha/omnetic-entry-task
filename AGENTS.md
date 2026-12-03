@@ -44,6 +44,7 @@ There is no pre-commit hook or CI, so run the checks yourself. Code generated or
 
 - Commits, documentation and pull requests are written in English.
 - Decisions and open questions are tracked in [docs/decisions.md](./docs/decisions.md). Follow the decided ones.
+- **Always cite the source** of anything taken from outside the repository (quotes, numbers, benchmarks, claims from documentation, articles or other websites): link it right where it is used. Only cite what you have actually read, and if a claim is your own reasoning or untested, say so.
 
 ## Sensitive data
 
