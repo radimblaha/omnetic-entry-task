@@ -101,9 +101,9 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 
 - **Context:** The assignment requires per-user, sequential, unique keys that are never reused, generated in application code, without database autoincrement, sequences or triggers. Two requests creating todos for the same user at the same time must not get the same number.
 - **Decision:** PostgreSQL. Each user has a counter row. Creating a todo increments the counter and inserts the todo in one transaction: `UPDATE … SET last_number = last_number + 1 … RETURNING last_number`, then `INSERT`. A unique index on `(user_id, number)` is the safety net.
-- **How we got there:** A throwaway test ran 20 parallel workers, each creating 100 todos for the same user, on PostgreSQL 16 and MySQL 8.0.
-  - Reading `MAX(number) + 1` and then inserting produced about 1,780 duplicate numbers out of 2,000 on both databases. With the unique index, 1,680 of the 2,000 inserts failed instead. It also reuses a number after the newest todo is deleted, which the assignment forbids.
-  - A locked counter row produced no duplicates on both: `UPDATE … RETURNING` on PostgreSQL, `SELECT … FOR UPDATE` on both, and `LAST_INSERT_ID(expr)` on MySQL. A rolled-back transaction leaves the counter unchanged.
+- **How we got there:** A test with 20 parallel workers, each creating 100 todos for the same user, on PostgreSQL 16 and MySQL 8.0. Full details, SQL and results: [key generation under concurrency](./analysis/03-key-generation-under-concurrency.md).
+  - Reading `MAX(number) + 1` and then inserting produced 1,697 to 1,823 duplicate numbers out of 2,000 on both databases. With the unique index, 1,583 to 1,814 of the 2,000 inserts failed instead. It also reuses a number after the newest todo is deleted, which the assignment forbids.
+  - A locked counter row produced no duplicates and no failures on both: `UPDATE … RETURNING` on PostgreSQL, `SELECT … FOR UPDATE` on both, and `LAST_INSERT_ID(expr)` on MySQL. A rolled-back transaction leaves the counter unchanged.
   - MySQL 8.0 rejects `UPDATE … RETURNING` with a syntax error.
 - **Why:** Both databases can do it safely, so safety does not decide. PostgreSQL does it in one readable statement, and it is the most used database among developers today ([Stack Overflow Developer Survey 2025](https://survey.stackoverflow.co/2025/technology/)).
 - **Consequences:** No retry logic: a waiting request simply waits for the lock, and a failed transaction is rolled back and returned as an error. Input is validated before the transaction starts.
@@ -112,7 +112,7 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 
 - **Context:** The backend runs in Docker and must start with `docker compose up`. PHP needs a web server in front of it.
 - **Decision:** PHP-FPM with nginx, in separate containers.
-- **Considered:** FrankenPHP: one container, PHP embedded in the Caddy web server, used by the official Symfony Docker template. It needs less configuration and can be faster in worker mode, but it is younger, and in classic mode measurements show no clear performance gain over PHP-FPM.
+- **Considered:** FrankenPHP: one container, PHP embedded in the Caddy web server, used by the official Symfony Docker template. It needs less configuration and can be faster in worker mode, which keeps the application booted between requests but needs code written for it. It is younger, and in classic mode a 2025 benchmark found the overhead differences from PHP-FPM "not relevant enough" ([Tideways](https://tideways.com/?p=9070)).
 - **Why:** PHP-FPM with nginx is the standard PHP stack: the widest community and documentation, the broadest hosting support, and the fewest surprises. Performance does not matter for this project, and we prefer known behavior over a simpler setup we have less experience with.
 - **Consequences:** Three services in `docker-compose.yml` (nginx, PHP-FPM, PostgreSQL) and an nginx config that passes requests to PHP-FPM over FastCGI.
 
