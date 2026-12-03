@@ -31,15 +31,15 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 
 ## Decided
 
-| ID                                                                     | Decision                                           | Date       |
-| ---------------------------------------------------------------------- | -------------------------------------------------- | ---------- |
-| [ADR-001](#adr-001-the-assignment-brief-is-the-single-source-of-truth) | The assignment brief is the single source of truth | 2026-12-03 |
-| [ADR-002](#adr-002-backend-in-php-and-symfony)                         | Backend in PHP and Symfony                         | 2026-12-03 |
-| [ADR-003](#adr-003-repository-structure-backend-and-frontend)          | Repository structure: `backend/` and `frontend/`   | 2026-12-03 |
-| [ADR-004](#adr-004-styling-with-tailwind-css)                          | Styling with Tailwind CSS                          | 2026-12-03 |
-| [ADR-005](#adr-005-data-fetching-with-tanstack-query)                  | Data fetching with TanStack Query                  | 2026-12-03 |
-| [ADR-006](#adr-006-edit-in-the-quick-actions-menu)                     | Edit in the quick actions menu                     | 2026-12-03 |
-| [ADR-007](#adr-007-public-repository-at-submission)                    | Public repository at submission                    | 2026-12-03 |
+| ID                                                                                     | Decision                                                                | Date       |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------- |
+| [ADR-001](#adr-001-the-assignment-brief-is-the-single-source-of-truth)                 | The assignment brief is the single source of truth                      | 2026-12-03 |
+| [ADR-002](#adr-002-backend-in-php-and-symfony)                                         | Backend in PHP and Symfony                                              | 2026-12-03 |
+| [ADR-003](#adr-003-repository-structure-backend-in-backend-frontend-stays-in-the-root) | Repository structure: backend in `backend/`, frontend stays in the root | 2026-12-03 |
+| [ADR-004](#adr-004-styling-with-tailwind-css)                                          | Styling with Tailwind CSS                                               | 2026-12-03 |
+| [ADR-005](#adr-005-data-fetching-with-tanstack-query)                                  | Data fetching with TanStack Query                                       | 2026-12-03 |
+| [ADR-006](#adr-006-edit-in-the-quick-actions-menu)                                     | Edit in the quick actions menu                                          | 2026-12-03 |
+| [ADR-007](#adr-007-public-repository-at-submission)                                    | Public repository at submission                                         | 2026-12-03 |
 
 ---
 
@@ -55,12 +55,13 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 - **Decision:** The backend is written in PHP with Symfony.
 - **Why:** It is the company's stack and the assignment's recommendation.
 
-## ADR-003: Repository structure: `backend/` and `frontend/`
+## ADR-003: Repository structure: backend in `backend/`, frontend stays in the root
 
-- **Context:** The scaffold has the frontend in the repository root. The backend has to be added.
-- **Decision:** Two top-level directories, `backend/` and `frontend/`. The frontend moves out of the root.
-- **Why:** Keeps the two applications clearly separated; a common monorepo layout.
-- **Consequences:** The assignment's checklist runs `npm install` and `npm start` in the root, so the root needs a way to keep those commands working (for example a root `package.json` that delegates to `frontend/`). The frontend tooling configs (ESLint, Prettier, TypeScript, Jest, Vite) move with it.
+- **Context:** The scaffold has the frontend in the repository root, and the backend has to be added. The assignment's checklist runs `npm install` and `npm start` in the root, and says "in the interview you will extend this exact project live".
+- **Decision:** The frontend stays in the root as provided. The backend lives in `backend/`.
+- **Considered:** Two top-level directories, `backend/` and `frontend/`, with a root `package.json` using npm workspaces to keep the checklist commands working. It separates the two applications more cleanly and is the layout we would otherwise prefer.
+- **Why:** The assignment takes precedence over our layout preference. Keeping the scaffold where it is means the checklist works without any glue, and the project keeps the structure the reviewers know when we extend it live in the interview.
+- **Consequences:** The root mixes frontend files with the `backend/` directory. The root ESLint, Prettier and Jest configs must ignore `backend/` (see [initial analysis, section 8](./analysis/01-initial-analysis.md#8-technical-pitfalls-in-the-scaffold)).
 
 ## ADR-004: Styling with Tailwind CSS
 
