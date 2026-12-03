@@ -51,3 +51,22 @@ Thumbs.db
 *.generated.ts
 *.generated.tsx
 dev--*generated*
+
+# Local environment and secrets (keep only committed templates such as .env / .env.example)
+.env.local
+.env.*.local
+*.local.env
+
+# Backend (Symfony) dependencies, cache and logs
+vendor/
+var/
+
+# Local database data
+*.db
+*.sqlite
+*.sqlite3
+/docker/data/
+/.data/
+
+# AI assistant local configuration
+.claude/
