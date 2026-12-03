@@ -10,22 +10,21 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 
 ## Open decisions
 
-| Area       | Topic                              | Options                                                                                              | Notes / next step                                                                               |
-| ---------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Backend    | CSRF protection (bonus)            | Symfony built-in CSRF; own double-submit cookie                                                      |                                                                                                 |
-| Backend    | Key storage                        | Store the full key (`ZEN00001`); store only the number and build the key on read                     | Affects what a config change of the prefix does to existing keys.                               |
-| Backend    | Key overflow                       | Reject (e.g. `ZEN99999` with 5 digits); allow a longer number                                        |                                                                                                 |
-| Frontend   | Component system                   | Own components in Tailwind; shadcn/ui (Radix + Tailwind, source copied into the repo); a mix of both | To be validated first. The tokens must drive the shadcn theme cleanly, not as a second palette. |
-| Frontend   | Router                             | TanStack Router, React Router                                                                        | Data fetching is TanStack Query (ADR-005). Analysis planned.                                    |
-| UI         | Logout placement                   | Menu on the avatar (proposal)                                                                        | The prototype has no logout UI.                                                                 |
-| UI         | User name display                  | Username in the greeting and avatar, initials from the username (proposal)                           | The prototype shows "Anette Black" and "Hello Anette!"; registration collects only a username.  |
-| UI         | Delete confirmation                | Delete immediately (as the prototype); confirm dialog; undo                                          |                                                                                                 |
-| UI         | Description in the list            | Full text (as the prototype); truncated                                                              | The detail shows the todo "in full length", which suggests the list does not.                   |
-| UI         | Order of todos                     | Oldest first (as the prototype); newest first                                                        | Within the To-do and Completed sections.                                                        |
-| UI         | After registration                 | Log in automatically (as the prototype); go to login                                                 |                                                                                                 |
-| UI         | API error states                   | Inline message; toast                                                                                | The prototype only designs "The field is mandatory".                                            |
-| Validation | Username, password and title rules | Allowed characters, minimum and maximum lengths, case sensitivity of usernames                       | The assignment defines none.                                                                    |
-| Auth       | Session expiry                     | Redirect to login with a message; silent redirect                                                    |                                                                                                 |
+| Area       | Topic                                                   | Options                                                                                              | Notes / next step                                                                                      |
+| ---------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Backend    | CSRF protection (bonus)                                 | Symfony built-in CSRF; own double-submit cookie                                                      |                                                                                                        |
+| Backend    | When to check the digits setting against stored numbers | At container start (console command in the entrypoint); on the first request                         | See ADR-013.                                                                                           |
+| Frontend   | Component system                                        | Own components in Tailwind; shadcn/ui (Radix + Tailwind, source copied into the repo); a mix of both | To be validated first. The tokens must drive the shadcn theme cleanly, not as a second palette.        |
+| Frontend   | Router                                                  | TanStack Router, React Router                                                                        | Analysis done: [router comparison](./analysis/04-router-comparison.md). It recommends TanStack Router. |
+| UI         | Logout placement                                        | Menu on the avatar (proposal)                                                                        | The prototype has no logout UI.                                                                        |
+| UI         | User name display                                       | Username in the greeting and avatar, initials from the username (proposal)                           | The prototype shows "Anette Black" and "Hello Anette!"; registration collects only a username.         |
+| UI         | Delete confirmation                                     | Delete immediately (as the prototype); confirm dialog; undo                                          |                                                                                                        |
+| UI         | Description in the list                                 | Full text (as the prototype); truncated                                                              | The detail shows the todo "in full length", which suggests the list does not.                          |
+| UI         | Order of todos                                          | Oldest first (as the prototype); newest first                                                        | Within the To-do and Completed sections.                                                               |
+| UI         | After registration                                      | Log in automatically (as the prototype); go to login                                                 |                                                                                                        |
+| UI         | API error states                                        | Inline message; toast                                                                                | The prototype only designs "The field is mandatory".                                                   |
+| Validation | Username, password and title rules                      | Allowed characters, minimum and maximum lengths, case sensitivity of usernames                       | The assignment defines none.                                                                           |
+| Auth       | Session expiry                                          | Redirect to login with a message; silent redirect                                                    |                                                                                                        |
 
 ## Decided
 
@@ -42,6 +41,8 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 | [ADR-009](#adr-009-postgresql-as-the-database)                                         | PostgreSQL as the database                                              | 2026-12-03 |
 | [ADR-010](#adr-010-php-fpm-and-nginx-as-the-runtime)                                   | PHP-FPM and nginx as the runtime                                        | 2026-12-03 |
 | [ADR-011](#adr-011-own-symfony-controllers-openapi-generated-by-nelmioapidocbundle)    | Own Symfony controllers, OpenAPI generated by NelmioApiDocBundle        | 2026-12-03 |
+| [ADR-012](#adr-012-store-the-todo-number-build-the-key-on-read)                        | Store the todo number, build the key on read                            | 2026-12-03 |
+| [ADR-013](#adr-013-key-number-limits-and-configuration-checks)                         | Key number limits and configuration checks                              | 2026-12-03 |
 
 ---
 
@@ -124,3 +125,19 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
   - [API Platform](https://api-platform.com/docs/core/getting-started/): exposes entities marked with `#[ApiResource]` as a REST API with CRUD operations and generates the OpenAPI documentation. Rejected: most of the API would be generated by the framework, which goes against "from scratch". In our view, our specifics (cookie auth, per-user access, key generation) would also mean customizing its internals.
   - A hand-written `openapi.yaml`: full control, but a second source of truth that, in our view, would drift from the code.
 - **Why:** The API is ours, and the schema is generated from the same code that runs, so it cannot drift.
+
+## ADR-012: Store the todo number, build the key on read
+
+- **Context:** The assignment says the key prefix and the number of digits come from configuration. A key such as `ZEN00006` can be stored whole, or built from a stored number.
+- **Decision:** The database stores only the number (`6`), as part of the per-user counter design in ADR-009. The backend builds the key from the configured prefix and digits when it responds (`ZEN` + `00006`).
+- **Why:** The number is what the counter and the unique index work with. Storing the formatted key as well would duplicate it and could disagree with the configuration.
+- **Consequences:** Keys are not fixed text. Changing the prefix changes the displayed key of every existing todo (`ZEN00001` becomes `ABC00001`), and raising the number of digits pads them further (`ZEN000001`). Both are accepted.
+
+## ADR-013: Key number limits and configuration checks
+
+- **Context:** The number of digits is configurable, so the largest key is `10^digits − 1` (`ZEN99999` with 5 digits). The configuration can change while todos exist.
+- **Decision:**
+  - The number column is a fixed-size `INT` (32-bit, up to 2,147,483,647). The digits setting is validated when the application boots: it must be between 1 and 9, so that the largest key always fits into the column. The prefix is validated as well.
+  - Creating a todo whose number would exceed `10^digits − 1` is rejected with a clear error message, and the counter does not move. The planned implementation adds the limit to the counter update (`… WHERE last_number < :max RETURNING last_number`), so no row comes back when the limit is reached.
+  - Raising the number of digits is always safe. Lowering it below the length of the highest number already given out is a configuration error and must be reported, because existing keys would no longer match the format and new todos would be rejected.
+- **Open:** whether the digits setting is checked against the stored numbers at container start or on the first request (see open decisions).
