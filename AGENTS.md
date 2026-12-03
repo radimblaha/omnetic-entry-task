@@ -35,8 +35,10 @@ Full-stack todo app "Zentask", built as the Omnetic entry task.
 - `npm run typecheck`: TypeScript check, no emit
 - `npm run eslint` / `npm run prettify`: auto-fix lint and formatting (writes files)
 
-Code must pass:
+Code must pass, before every commit:
 `npm run lint && npm run format:check && npm run typecheck && npm test`
+
+There is no pre-commit hook or CI, so run the checks yourself. Code generated or copied in by a tool (for example a component CLI or a code generator) follows the same Prettier, ESLint and TypeScript config: run `npm run prettify` and `npm run eslint` on it, fix what remains by hand, then run the checks.
 
 ## Conventions
 
