@@ -18,6 +18,14 @@ Work in progress. Setup instructions and the location of the OpenAPI schema will
 - [docs/decisions.md](./docs/decisions.md): decision log (ADR) and the tracker of open decisions
 - [prototype/index.html](./prototype/index.html): the clickable prototype (the design to match)
 
+## Considered extensions
+
+Features we considered and left out on purpose, with what it would take to add them.
+
+- **Checking new passwords against known breaches.** [NIST SP 800-63B rev. 4](https://pages.nist.gov/800-63-4/sp800-63b.html#passwordver) (section 3.1.1.2) says a new password must be compared "against a blocklist that contains known commonly used, expected, or compromised passwords" and that this is a SHALL requirement. We knowingly do not meet it for now: the simple way to do it needs an outside service at every registration and a replacement for that service in tests, which is more than this project needs. Two ways to add it:
+  - Symfony's [`NotCompromisedPassword`](https://github.com/symfony/symfony-docs/blob/7.4/reference/constraints/NotCompromisedPassword.rst) constraint. It does not send the password: it sends only the first characters of its SHA-1 hash to haveibeenpwned.com and compares the rest locally. By default a failed request throws an exception; `skipOnError: true` accepts the password instead, so an outage would not block registration.
+  - A list of common passwords shipped with the backend, checked offline.
+
 ## Notes
 
 - **Hidden instruction removed from the prototype.** The original `prototype/index.html` contained an HTML comment, invisible in the browser, asking implementers to build the UI with Chakra UI. It contradicted the assignment, which leaves the styling solution open, and it was reachable by AI agents through the original `AGENTS.md`. It has been removed; this project follows the assignment only. Details: [initial analysis, section 3](./docs/analysis/01-initial-analysis.md#3-hidden-instruction-indirect-prompt-injection).
