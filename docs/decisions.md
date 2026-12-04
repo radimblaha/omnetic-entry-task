@@ -10,20 +10,19 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 
 ## Open decisions
 
-| Area       | Topic                              | Options                                                                                              | Notes / next step                                                                                      |
-| ---------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Backend    | CSRF protection (bonus)            | Symfony built-in CSRF; own double-submit cookie                                                      |                                                                                                        |
-| Frontend   | Component system                   | Own components in Tailwind; shadcn/ui (Radix + Tailwind, source copied into the repo); a mix of both | To be validated first. The tokens must drive the shadcn theme cleanly, not as a second palette.        |
-| Frontend   | Router                             | TanStack Router, React Router                                                                        | Analysis done: [router comparison](./analysis/04-router-comparison.md). It recommends TanStack Router. |
-| UI         | Logout placement                   | Menu on the avatar (proposal)                                                                        | The prototype has no logout UI.                                                                        |
-| UI         | User name display                  | Username in the greeting and avatar, initials from the username (proposal)                           | The prototype shows "Anette Black" and "Hello Anette!"; registration collects only a username.         |
-| UI         | Delete confirmation                | Delete immediately (as the prototype); confirm dialog; undo                                          |                                                                                                        |
-| UI         | Description in the list            | Full text (as the prototype); truncated                                                              | The detail shows the todo "in full length", which suggests the list does not.                          |
-| UI         | Order of todos                     | Oldest first (as the prototype); newest first                                                        | Within the To-do and Completed sections.                                                               |
-| UI         | After registration                 | Log in automatically (as the prototype); go to login                                                 |                                                                                                        |
-| UI         | API error states                   | Inline message; toast                                                                                | The prototype only designs "The field is mandatory".                                                   |
-| Validation | Username, password and title rules | Allowed characters, minimum and maximum lengths, case sensitivity of usernames                       | The assignment defines none.                                                                           |
-| Auth       | Session expiry                     | Redirect to login with a message; silent redirect                                                    |                                                                                                        |
+| Area       | Topic                              | Options                                                                                              | Notes / next step                                                                               |
+| ---------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Backend    | CSRF protection (bonus)            | Symfony built-in CSRF; own double-submit cookie                                                      |                                                                                                 |
+| Frontend   | Component system                   | Own components in Tailwind; shadcn/ui (Radix + Tailwind, source copied into the repo); a mix of both | To be validated first. The tokens must drive the shadcn theme cleanly, not as a second palette. |
+| UI         | Logout placement                   | Menu on the avatar (proposal)                                                                        | The prototype has no logout UI.                                                                 |
+| UI         | User name display                  | Username in the greeting and avatar, initials from the username (proposal)                           | The prototype shows "Anette Black" and "Hello Anette!"; registration collects only a username.  |
+| UI         | Delete confirmation                | Delete immediately (as the prototype); confirm dialog; undo                                          |                                                                                                 |
+| UI         | Description in the list            | Full text (as the prototype); truncated                                                              | The detail shows the todo "in full length", which suggests the list does not.                   |
+| UI         | Order of todos                     | Oldest first (as the prototype); newest first                                                        | Within the To-do and Completed sections.                                                        |
+| UI         | After registration                 | Log in automatically (as the prototype); go to login                                                 |                                                                                                 |
+| UI         | API error states                   | Inline message; toast                                                                                | The prototype only designs "The field is mandatory".                                            |
+| Validation | Username, password and title rules | Allowed characters, minimum and maximum lengths, case sensitivity of usernames                       | The assignment defines none.                                                                    |
+| Auth       | Session expiry                     | Redirect to login with a message; silent redirect                                                    |                                                                                                 |
 
 ## Decided
 
@@ -44,6 +43,7 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 | [ADR-013](#adr-013-key-number-limits-and-configuration-checks)                         | Key number limits and configuration checks                              | 2026-12-03 |
 | [ADR-014](#adr-014-key-prefix-and-digits-as-yaml-parameters)                           | Key prefix and digits as YAML parameters                                | 2026-12-04 |
 | [ADR-015](#adr-015-backend-runs-in-dev-mode-prod-by-switching-app_env)                 | Backend runs in dev mode, prod by switching `APP_ENV`                   | 2026-12-04 |
+| [ADR-016](#adr-016-routing-with-tanstack-router)                                       | Routing with TanStack Router                                            | 2026-12-04 |
 
 ---
 
@@ -168,3 +168,15 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 - **Decision:** One `docker-compose.yml` with `APP_ENV=dev` by default. `prod` works by setting `APP_ENV=prod`. Symfony builds the `prod` cache on the first request if it does not exist; after a change to configuration or code, `cache:clear` rebuilds it. The README says how. Nothing else is built for `prod`.
 - **Why:** Both modes come with Symfony, so supporting both costs one variable. `dev` applies changes immediately, which suits the live extension. A separate production setup adds steps and gives nothing for the review.
 - **Consequences:** In `dev`, unhandled exceptions return more detail. The API's expected errors (validation, key limit, 401, 404) have their own JSON responses in both modes.
+
+## ADR-016: Routing with TanStack Router
+
+- **Context:** The frontend needs routing with protected pages and a redirect to login. Data fetching is TanStack Query (ADR-005). The options were TanStack Router and React Router.
+- **Decision:** TanStack Router 1.x with code-based routing; the auth guard is a `beforeLoad` on a protected layout route that redirects to `/login`.
+- **How we got there:** [Router comparison](./analysis/04-router-comparison.md): the same small app built on a copy of the scaffold with each router and without one.
+- **Why:**
+  - It works with the scaffold as it is. React Router 8 needs React 19.2.7 or newer and does not type-check with the scaffold's `tsconfig.json` without changing its module resolution.
+  - Links and route parameters are type-checked: TanStack Router caught 3 of 3 deliberate routing mistakes at compile time, React Router in data mode none. That helps when the project is extended live in the interview.
+  - Its cost in the bundle is slightly smaller: +27.6 KiB gzip against +32.3 KiB.
+- **Considered:** React Router 8 in data mode: far more downloads, and a faster first render in our test.
+- **Consequences:** The first render was about 5 ms slower on a normal CPU and about 40 ms slower with the CPU slowed down 4×, consistently in our test. Popularity did not decide: both are widely used.
