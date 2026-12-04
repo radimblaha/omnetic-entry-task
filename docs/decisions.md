@@ -10,12 +10,11 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 
 ## Open decisions
 
-| Area     | Topic                   | Options                                                                                          | Notes / next step                                                                                                                                                                                                                                                                      |
-| -------- | ----------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Backend  | CSRF protection (bonus) | Symfony built-in CSRF; own double-submit cookie                                                  |                                                                                                                                                                                                                                                                                        |
-| Auth     | Login mechanism         | Symfony's `json_login` authenticator on the firewall; own controller calling `Security::login()` | Needs a deeper look. `json_login` checks the password and starts the session, and works with `login_throttling`, but the firewall handles the endpoint, so the OpenAPI schema probably has to describe it by hand. An own controller is all our code.                                  |
-| Backend  | Password hashing        | `auto` (bcrypt today); `sodium` (Argon2id)                                                       | bcrypt reads only 72 bytes, NIST wants a maximum of at least 64 characters. To check: sodium in the PHP image, what `auto` picks, the built-in maximum length, Argon2id parameters against OWASP. Sets the maximum password length.                                                    |
-| Frontend | Form validation         | Own code; Zod schemas; Zod with React Hook Form                                                  | **Preferred:** Zod for the schemas. Whether to add React Hook Form needs a closer look. A direct `zod` dependency must be a version without [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) (see [initial analysis, 4.2](./analysis/01-initial-analysis.md)). |
+| Area    | Topic                   | Options                                                                                          | Notes / next step                                                                                                                                                                                                                                     |
+| ------- | ----------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend | CSRF protection (bonus) | Symfony built-in CSRF; own double-submit cookie                                                  |                                                                                                                                                                                                                                                       |
+| Auth    | Login mechanism         | Symfony's `json_login` authenticator on the firewall; own controller calling `Security::login()` | Needs a deeper look. `json_login` checks the password and starts the session, and works with `login_throttling`, but the firewall handles the endpoint, so the OpenAPI schema probably has to describe it by hand. An own controller is all our code. |
+| Backend | Password hashing        | `auto` (bcrypt today); `sodium` (Argon2id)                                                       | bcrypt reads only 72 bytes, NIST wants a maximum of at least 64 characters. To check: sodium in the PHP image, what `auto` picks, the built-in maximum length, Argon2id parameters against OWASP. Sets the maximum password length.                   |
 
 ## Decided
 
@@ -47,6 +46,7 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 | [ADR-024](#adr-024-delete-with-confirmation-and-soft-delete-no-undo)                   | Delete with confirmation and soft delete, no undo                       | 2026-12-04 |
 | [ADR-025](#adr-025-todo-list-two-line-descriptions-order-two-empty-states)             | Todo list: two-line descriptions, order, two empty states               | 2026-12-04 |
 | [ADR-026](#adr-026-form-errors-error-toasts-and-unsaved-changes)                       | Form errors, error toasts and unsaved changes                           | 2026-12-04 |
+| [ADR-027](#adr-027-form-validation-with-zod-and-react-hook-form)                       | Form validation with Zod and React Hook Form                            | 2026-12-04 |
 
 ---
 
@@ -315,3 +315,18 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
   - **Unsaved changes:** "Discard changes" and the back button ask for confirmation only when the form was changed.
 - **Why:** Field errors stay where the user is looking, as the prototype designs them. A toast covers every other failure in one place. A retry button would add a state to every request without much benefit: the user can repeat the action. Asking only after a change avoids a dialog on every exit.
 - **Consequences:** The app needs a toast component, added like the other building blocks (ADR-017). The unsaved-changes dialog reuses the confirm dialog from ADR-024.
+
+## ADR-027: Form validation with Zod and React Hook Form
+
+- **Context:** The frontend has four forms: login, registration, new todo and edit todo. Their rules are in ADR-021 and ADR-023. Errors are shown under the field and checked on submit, and leaving a changed form asks for confirmation (ADR-026). The building blocks are our own components on native inputs (ADR-017).
+- **Decision:**
+  - The rules of each form are a [Zod](https://zod.dev/) schema; the form's TypeScript types are inferred from it.
+  - [React Hook Form](https://react-hook-form.com/) manages the form state: values, errors, submitting and whether the form was changed. It is connected to the schemas with `zodResolver` from [`@hookform/resolvers`](https://github.com/react-hook-form/resolvers), which supports Zod 3 and Zod 4 (its README).
+  - Field errors returned by the API, such as a taken username, are shown on their field like the frontend's own errors.
+  - The backend stays the authority: the frontend checks the same rules only to answer sooner.
+- **Why:** Both are widely used for React forms. React Hook Form works with native inputs, which our components are, and gives the "was the form changed" state the unsaved-changes dialog needs. One schema per form keeps the rules and the types in one place.
+- **Considered:** Own form code with Zod only: no extra dependency, but the error, submit and changed state would be written by hand for every form.
+- **To check during implementation** (not verified: the documentation lookup ran out of quota):
+  - how React Hook Form sets a server error on a field, and that validating on submit is its default,
+  - that it works with the React Compiler, which the scaffold enables.
+- **Consequences:** Three new dependencies: `react-hook-form`, `@hookform/resolvers` and `zod`. `zod` must be a version without [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) (see [initial analysis, 4.2](./analysis/01-initial-analysis.md)).
