@@ -4,17 +4,19 @@ Which router to use for the Zentask frontend. The data fetching is already decid
 
 ## The candidates
 
-|                                                                                                         | React Router                                                             | TanStack Router                   |
-| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------- |
-| Version tested                                                                                          | 8.5.3 (published 2026-11-24)                                             | 1.170.46 (published 2026-10-22)   |
-| Release history (npm)                                                                                   | 7.0.0 in November 2024, 8.0.0 in June 2026                               | 1.0.0 in December 2023, still 1.x |
-| Downloads, week of 2026-11-26 ([npm API](https://api.npmjs.org/downloads/point/last-week/react-router)) | `react-router` 78.9 million, `react-router-dom` (v6 and v7) 56.5 million | 29.9 million                      |
-| Peer dependencies                                                                                       | React 19.2.7 or newer                                                    | React 18 or 19                    |
-| Node engines                                                                                            | 22.22.0 or newer                                                         | 20.19 or newer                    |
+Package data from the npm registry and the npm downloads API, read on 2026-12-03.
+
+|                                     | React Router                                                                                                                                                                                                                                                                                    | TanStack Router                                                                                              |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Version tested                      | 8.5.3, published 2026-11-24 ([registry](https://registry.npmjs.org/react-router))                                                                                                                                                                                                               | 1.170.46, published 2026-10-22 ([registry](https://registry.npmjs.org/@tanstack%2freact-router))             |
+| Release history                     | 7.0.0 in November 2024, 8.0.0 in June 2026 ([registry](https://registry.npmjs.org/react-router))                                                                                                                                                                                                | 1.0.0 in December 2023, still 1.x ([registry](https://registry.npmjs.org/@tanstack%2freact-router))          |
+| Downloads, 2026-11-26 to 2026-12-02 | `react-router` 78.9 million ([npm API](https://api.npmjs.org/downloads/point/2026-11-26:2026-12-02/react-router)); `react-router-dom` 56.5 million ([npm API](https://api.npmjs.org/downloads/point/2026-11-26:2026-12-02/react-router-dom)), older versions only, since v8 removed the package | 29.9 million ([npm API](https://api.npmjs.org/downloads/point/2026-11-26:2026-12-02/@tanstack/react-router)) |
+| Peer dependencies                   | React 19.2.7 or newer ([8.5.3 manifest](https://registry.npmjs.org/react-router/8.5.3))                                                                                                                                                                                                         | React 18 or 19 ([1.170.46 manifest](https://registry.npmjs.org/@tanstack%2freact-router/1.170.46))           |
+| Node engines                        | 22.22.0 or newer ([8.5.3 manifest](https://registry.npmjs.org/react-router/8.5.3))                                                                                                                                                                                                              | 20.19 or newer ([1.170.46 manifest](https://registry.npmjs.org/@tanstack%2freact-router/1.170.46))           |
 
 React Router 8 shipped on 17 June 2026. According to [InfoQ](https://www.infoq.com/news/2026/08/react-route-v8/), it is ESM-only, requires "Node 22.22.0+, React 19.2.7+, and Vite 7+" (Vite 7 for framework mode), removes the `react-router-dom` package (DOM APIs move to `react-router/dom`), turns middleware on by default, and commits to "a predictable yearly release cadence".
 
-React Router has three modes: declarative, data and framework (the Remix successor, with its own Vite plugin and server rendering). We have a Vite single-page app with an existing scaffold, so the comparison uses **data mode**. TanStack Router is client-first; we use **code-based routing** (file-based routing needs the `@tanstack/router-plugin` Vite plugin, which generates the route tree).
+React Router has three modes: declarative, data and framework. Framework mode "wraps Data Mode with a Vite plugin" and adds type safety, code splitting and SPA, SSR or static rendering ([modes](https://github.com/remix-run/react-router/blob/main/docs/start/modes.md)). We have a Vite single-page app with an existing scaffold, so the comparison uses **data mode**. For TanStack Router we use **code-based routing** (`createRoute`); file-based routing was not tested.
 
 ## What published comparisons look at
 
@@ -64,7 +66,7 @@ Each variant got a file with the same three deliberate mistakes ([code](#mistake
 | Typo in a link path (`/todoz`)                      | not caught                                 | `Type '"/todoz"' is not assignable to type '"." \| "/login" \| "/" \| "/todos/$todoId" \| ".."'` |
 | Link to `/todos/$todoId` without the parameter      | not caught (`/todos/` is a valid string)   | `Property 'params' is missing …`                                                                 |
 
-In React Router's data mode, `useParams()` returns `string | undefined` for every parameter and paths are plain strings. TanStack Router knows the route tree at compile time, so a broken link or parameter is a compile error. React Router generates route types only in framework mode, which we do not use.
+In React Router's data mode, `useParams()` returns `Readonly<Params<string>>` (from our `tsc` output), and the package defines `Params` as `{ readonly [key in Key]: string | undefined }`, so any name is accepted and every value may be `undefined`. A link's `to` is a plain string. React Router's route type generation is marked for framework mode only ([type safety](https://github.com/remix-run/react-router/blob/main/docs/explanation/type-safety.md), [modes](https://github.com/remix-run/react-router/blob/main/docs/start/modes.md)), which we do not use. TanStack Router knows the route tree at compile time, so a broken link or parameter is a compile error.
 
 ### 3. Bundle size
 
@@ -98,24 +100,24 @@ Client-side navigation: 200 clicks between the list and a detail page. Every var
 
 ## Fit with the rest of the stack
 
-- **TanStack Query** works with both: both routers can call `queryClient.ensureQueryData()` in a loader, or the components can use `useQuery` alone. TanStack Router's documentation shows passing the `queryClient` through the typed router context ([docs](https://github.com/tanstack/router/blob/main/docs/router/api/router/createRootRouteWithContextFunction.md)).
+- **TanStack Query** works with both. The components can use `useQuery` alone with either router, and a loader in either router is a plain function that can call the query client (our reading, not tested here). TanStack Router's documentation shows passing the `queryClient` through the typed router context ([docs](https://github.com/tanstack/router/blob/main/docs/router/api/router/createRootRouteWithContextFunction.md)).
 - **Auth guard:** React Router redirects from a loader with `throw redirect('/login')` ([docs](https://github.com/remix-run/react-router/blob/main/docs/api/utils/redirect.md)); TanStack Router does the same in `beforeLoad` with `throw redirect({to: '/login'})` ([docs](https://github.com/tanstack/router/blob/main/docs/router/how-to/setup-authentication.md)). Both took a few lines in our test.
 - **Server rendering** is not needed; the assignment asks for a Vite single-page app.
 
 ## Summary
 
-| Criterion                       | React Router 8                                             | TanStack Router 1                                | Better             |
-| ------------------------------- | ---------------------------------------------------------- | ------------------------------------------------ | ------------------ |
-| Fits the scaffold as it is      | needs React ≥ 19.2.7 and a `tsconfig.json` change          | yes                                              | TanStack           |
-| Type safety of links and params | none in data mode (0 of 3 mistakes caught)                 | full (3 of 3 caught)                             | TanStack           |
-| Bundle size (router cost, gzip) | +32.3 KiB                                                  | +27.6 KiB                                        | TanStack, slightly |
-| First render                    | about 5 ms (1× CPU) to 40 ms (4× slower CPU) faster        |                                                  | React Router       |
-| Navigation                      | within one frame                                           | within one frame                                 | equal              |
-| Build time                      | within noise                                               | within noise                                     | equal              |
-| Popularity, familiarity         | far more downloads, the default most React developers know | smaller, growing                                 | React Router       |
-| Release history                 | majors in 2024 and 2026, now yearly                        | 1.x since December 2023, frequent minor releases |                    |
+| Criterion                       | React Router 8                                                                                                                  | TanStack Router 1                     | Better             |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ------------------ |
+| Fits the scaffold as it is      | needs React ≥ 19.2.7 and a `tsconfig.json` change                                                                               | yes                                   | TanStack           |
+| Type safety of links and params | none in data mode (0 of 3 mistakes caught)                                                                                      | full (3 of 3 caught)                  | TanStack           |
+| Bundle size (router cost, gzip) | +32.3 KiB                                                                                                                       | +27.6 KiB                             | TanStack, slightly |
+| First render                    | about 5 ms (1× CPU) to 40 ms (4× slower CPU) faster                                                                             |                                       | React Router       |
+| Navigation                      | within one frame                                                                                                                | within one frame                      | equal              |
+| Build time                      | within noise                                                                                                                    | within noise                          | equal              |
+| Downloads per week              | 78.9 million (`react-router`)                                                                                                   | 29.9 million                          | React Router       |
+| Release history                 | majors in November 2024 and June 2026; a yearly cadence announced ([InfoQ](https://www.infoq.com/news/2026/08/react-route-v8/)) | 1.x since December 2023, now at 1.170 |                    |
 
-**Our recommendation (our judgment, not a measurement):** TanStack Router. It fits the scaffold without changes, it is slightly smaller, and its type safety turns broken links and parameters into compile errors, which matters when the project is extended live in the interview. The costs are a measurably slower first render on slow CPUs (tens of milliseconds) and a router that fewer developers know.
+**Our recommendation (our judgment, not a measurement):** TanStack Router. It fits the scaffold without changes, it is slightly smaller, and its type safety turns broken links and parameters into compile errors, which matters when the project is extended live in the interview. The costs are a measurably slower first render on slow CPUs (tens of milliseconds) and a router with fewer users, judging by downloads.
 
 ## Limits
 
