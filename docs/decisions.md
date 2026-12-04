@@ -10,21 +10,11 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 
 ## Open decisions
 
-| Area       | Topic                              | Options                                                                                          | Notes / next step                                                                                                                                                                                                                                                                      |
-| ---------- | ---------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Backend    | CSRF protection (bonus)            | Symfony built-in CSRF; own double-submit cookie                                                  |                                                                                                                                                                                                                                                                                        |
-| Auth       | Login mechanism                    | Symfony's `json_login` authenticator on the firewall; own controller calling `Security::login()` | Needs a deeper look. `json_login` checks the password and starts the session, and works with `login_throttling`, but the firewall handles the endpoint, so the OpenAPI schema probably has to describe it by hand. An own controller is all our code.                                  |
-| Backend    | Password hashing                   | `auto` (bcrypt today); `sodium` (Argon2id)                                                       | bcrypt reads only 72 bytes, NIST wants a maximum of at least 64 characters. To check: sodium in the PHP image, what `auto` picks, the built-in maximum length, Argon2id parameters against OWASP. Sets the maximum password length.                                                    |
-| UI         | Logout placement                   | Menu on the avatar (proposal)                                                                    | The prototype has no logout UI.                                                                                                                                                                                                                                                        |
-| UI         | User name display                  | Username in the greeting and avatar, initials from the username (proposal)                       | The prototype shows "Anette Black" and "Hello Anette!"; registration collects only a username.                                                                                                                                                                                         |
-| UI         | Delete confirmation                | Delete immediately (as the prototype); confirm dialog; undo                                      | **Preferred:** a confirm dialog, then a toast with "Undo"; soft delete, so the todo can be restored and its key stays taken. Goes to the product team, with how long "Undo" lasts and whether soft-deleted todos are purged later.                                                     |
-| UI         | Description in the list            | Full text (as the prototype); truncated                                                          | **Preferred:** two lines, cut with an ellipsis; the full text is in the detail. The detail shows the todo "in full length", which suggests the list does not.                                                                                                                          |
-| UI         | Order of todos                     | Oldest first (as the prototype); newest first                                                    | **Preferred:** To-do oldest first, as the prototype, so the longest-waiting todos are on top; Completed most recently completed first, so a todo just completed is visible and easy to undo.                                                                                           |
-| UI         | API error states                   | Inline message; toast                                                                            | **Preferred:** field errors under the field, like "The field is mandatory", checked on submit; other errors (server, network) in a toast with "Try again". We write the copy in the prototype's tone. The prototype only designs "The field is mandatory".                             |
-| UI         | Unsaved changes                    | Leave without asking (as the prototype); always confirm; confirm only when something changed     | **Preferred:** "Discard changes" or Back asks only when the form was changed.                                                                                                                                                                                                          |
-| UI         | Empty list                         | One state (as the prototype); two states                                                         | **Preferred:** two states. A user with no todos at all gets an invitation to create the first one; a user with everything completed gets "You are amazing!" as in the prototype, which shows it even to a brand-new user.                                                              |
-| Frontend   | Form validation                    | Own code; Zod schemas; Zod with React Hook Form                                                  | **Preferred:** Zod for the schemas. Whether to add React Hook Form needs a closer look. A direct `zod` dependency must be a version without [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) (see [initial analysis, 4.2](./analysis/01-initial-analysis.md)). |
-| Validation | Username, password and title rules | Allowed characters, minimum and maximum lengths, case sensitivity of usernames                   | The assignment defines none. A todo title is a single line. Password length goes to the product team (NIST asks for 15 characters without MFA). The breach check is deferred: [README, Considered extensions](../README.md#considered-extensions).                                     |
+| Area    | Topic                   | Options                                                                                          | Notes / next step                                                                                                                                                                                                                                     |
+| ------- | ----------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend | CSRF protection (bonus) | Symfony built-in CSRF; own double-submit cookie                                                  |                                                                                                                                                                                                                                                       |
+| Auth    | Login mechanism         | Symfony's `json_login` authenticator on the firewall; own controller calling `Security::login()` | Needs a deeper look. `json_login` checks the password and starts the session, and works with `login_throttling`, but the firewall handles the endpoint, so the OpenAPI schema probably has to describe it by hand. An own controller is all our code. |
+| Backend | Password hashing        | `auto` (bcrypt today); `sodium` (Argon2id)                                                       | bcrypt reads only 72 bytes, NIST wants a maximum of at least 64 characters. To check: sodium in the PHP image, what `auto` picks, the built-in maximum length, Argon2id parameters against OWASP. Sets the maximum password length.                   |
 
 ## Decided
 
@@ -50,6 +40,13 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 | [ADR-018](#adr-018-a-login-lasts-30-days-no-inactivity-timeout)                        | A login lasts 30 days, no inactivity timeout                            | 2026-12-04 |
 | [ADR-019](#adr-019-registration-logs-in-generic-login-error-attempt-limits)            | Registration logs in, generic login error, attempt limits               | 2026-12-04 |
 | [ADR-020](#adr-020-sessions-stored-in-postgresql)                                      | Sessions stored in PostgreSQL                                           | 2026-12-04 |
+| [ADR-021](#adr-021-username-and-password-rules)                                        | Username and password rules                                             | 2026-12-04 |
+| [ADR-022](#adr-022-username-in-the-top-bar-and-greeting-logout-in-the-avatar-menu)     | Username in the top bar and greeting, logout in the avatar menu         | 2026-12-04 |
+| [ADR-023](#adr-023-todo-title-and-description-rules)                                   | Todo title and description rules                                        | 2026-12-04 |
+| [ADR-024](#adr-024-delete-with-confirmation-and-soft-delete-no-undo)                   | Delete with confirmation and soft delete, no undo                       | 2026-12-04 |
+| [ADR-025](#adr-025-todo-list-two-line-descriptions-order-two-empty-states)             | Todo list: two-line descriptions, order, two empty states               | 2026-12-04 |
+| [ADR-026](#adr-026-form-errors-error-toasts-and-unsaved-changes)                       | Form errors, error toasts and unsaved changes                           | 2026-12-04 |
+| [ADR-027](#adr-027-form-validation-with-zod-and-react-hook-form)                       | Form validation with Zod and React Hook Form                            | 2026-12-04 |
 
 ---
 
@@ -246,3 +243,90 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
   - The session lifetime settings from ADR-018 apply here too: the handler stores each session's lifetime and its garbage collection deletes expired rows.
   - Sessions can be deleted in the database. The table has only `sess_id`, `sess_data`, `sess_lifetime` and `sess_time` (session.rst), no user ID, so a future "log out of all devices" needs more than deleting rows, for example a column with the user or a session version stored on the user.
   - Removing the database volume (`docker compose down -v`) logs everyone out, which is expected.
+
+## ADR-021: Username and password rules
+
+- **Context:** The assignment defines no rules, and the prototype only checks that both fields are filled in. ADR-021 to ADR-026 are product decisions: the prototype and the assignment leave them open, and the owner decided them without asking the product team.
+- **Decision:**
+  - **Username:** 3 to 32 characters: lower-case letters `a`–`z`, digits and `. _ -`, not starting or ending with `.`, `_` or `-`. Spaces around it are trimmed. Anything else, upper-case letters included, is rejected with an error under the field. The registration form shows the allowed characters as a hint under the field, for example "3–32 characters: lowercase letters a–z, digits and . \_ -". At login the username is not converted: a username typed in upper case does not match, and the login fails with the generic message (ADR-019).
+  - **Password:** at least 15 characters, no composition rules (no required capitals, digits or symbols), all characters allowed including Unicode and spaces, each Unicode code point counted as one character, normalized to NFC, never trimmed or truncated. The registration form shows the hint "At least 15 characters." under the field. The show-password toggle from the prototype stays.
+  - The maximum password length is set by the password hashing decision, which is still open.
+- **Why:** The password rules follow [NIST SP 800-63B rev. 4](https://pages.nist.gov/800-63-4/sp800-63b.html), section 3.1.1.2: passwords used as the only factor "SHALL … be a minimum of 15 characters", verifiers "SHALL NOT impose other composition rules", and "SHALL offer guidance" when the user chooses a password. The [OWASP Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) says the same about length and composition. The username rules are our choice. Plain ASCII avoids the problems of comparing, normalizing and changing the case of other scripts (for example the Turkish dotted and dotless i, or a German ß becoming "SS" in upper case), and with lower case only, no two accounts can differ only in case. Rejecting upper case instead of converting it means the stored username is exactly what the user typed. No separator at the start or end keeps the avatar initials (ADR-022) from coming out empty. 32 characters still fit the top bar on a wide screen.
+- **Consequences:** NIST also requires checking new passwords against a blocklist. That check is knowingly deferred: [README, Considered extensions](../README.md#considered-extensions).
+
+## ADR-022: Username in the top bar and greeting, logout in the avatar menu
+
+- **Context:** The prototype shows the user's name in three places: the initials "AB" in the avatar and the full name "Anette Black" next to it, in the top bar of every page after login, and "Hello Anette!" above the list. Registration collects only a username and a password. The prototype has no logout.
+- **Decision:**
+  - The app shows only the username. The top bar shows it next to the avatar, cut with an ellipsis when it does not fit, and the list greets "Hello anette.black!".
+  - The avatar shows initials from the username: split it at `.`, `_` and `-`; one part gives its first character ("anette" → "A"), more parts give the first character of the first and the last part ("anette.black" → "AB"). The initials are upper case, as in the prototype.
+  - Clicking the avatar opens a menu with "Log out". It uses the same Radix `DropdownMenu` as the quick actions menu (ADR-017).
+- **Why:** The registration form stays as in the prototype, and there is no name to store and validate. The avatar is where users usually look for their account and logout, and the menu reuses a component we already have.
+- **Considered:** An optional "Name" field at registration (or first and last name). The top bar and greeting would match the prototype more closely, but every combination of a missing first or last name needs its own rule for the greeting and the initials, for a field the assignment does not ask for.
+- **Consequences:**
+  - The greeting and the top bar show a lower-case username ("Hello anette.black!") where the prototype shows a name.
+  - The initials are a small pure function with edge cases (one part, several parts, digits), a good fit for the tested utility the assignment requires.
+
+## ADR-023: Todo title and description rules
+
+- **Decision:**
+  - **Title:** required, trimmed, a whitespace-only title is rejected, a single line, at most 255 characters.
+  - **Description:** optional, trimmed, at most 5,000 characters, line breaks allowed.
+- **Why:** The prototype marks the title as mandatory and the description as optional. 255 characters is the usual limit for a one-line summary; 5,000 is generous for a todo and keeps requests small. Both numbers are our choice.
+- **Consequences:** The backend validates the rules, and the frontend checks the same limits before submitting.
+
+## ADR-024: Delete with confirmation and soft delete, no undo
+
+- **Context:** The prototype deletes a todo immediately. A deleted todo cannot come back, and its key is never given out again (ADR-009).
+- **Decision:**
+  - Delete, from the quick actions menu and from the detail, asks for confirmation in a dialog first.
+  - The delete is soft: the todo stays in the database, marked as deleted. A deleted todo is not listed and returns 404, the same as another user's todo.
+  - There is no undo.
+  - Purging soft-deleted todos is not addressed now.
+- **Why:** The dialog protects against a misclick on an action that cannot be reversed in the app. Soft delete keeps the data, so restoring a todo later is possible without changing the model. Undo was considered (a toast with "Undo" after deleting) and dropped to keep the scope small: [README, Considered extensions](../README.md#considered-extensions).
+- **Consequences:**
+  - Every todo query filters out deleted todos.
+  - The confirm dialog is a Radix primitive added as ADR-017 foresees.
+
+## ADR-025: Todo list: two-line descriptions, order, two empty states
+
+- **Decision:**
+  - **Description in the list:** at most two lines, cut with an ellipsis. The detail shows the full text.
+  - **Order:** To-do oldest first, as in the prototype. Completed most recently completed first.
+  - **Empty states:**
+    - A user with no todos at all sees an invitation to create the first one.
+    - A user whose todos are all completed sees "You are amazing!" as in the prototype.
+- **Why:**
+  - The assignment says the detail shows the todo "in full length", which suggests the list does not.
+  - Oldest first keeps the longest-waiting todos on top. Most recently completed first keeps a todo that was just completed visible and easy to mark as incomplete again.
+  - The prototype shows "You are amazing! There is no more task to do." even to a new user who has never created a todo, which does not fit.
+- **Consequences:**
+  - A todo stores when it was completed, to order the Completed section.
+  - The copy for the new-user empty state is ours, in the prototype's tone.
+
+## ADR-026: Form errors, error toasts and unsaved changes
+
+- **Context:** The prototype designs only one error, "The field is mandatory", under the field.
+- **Decision:**
+  - **Field errors** (missing value, too long, invalid characters, username taken) are shown under the field in the same style, and checked when the form is submitted, as in the prototype.
+  - **A failed login** shows one generic message above the form (ADR-019).
+  - **Other errors** (server or network failure) are shown in a toast with the message, without a retry button.
+  - **The copy** for all messages is ours, in the prototype's tone.
+  - **Unsaved changes:** "Discard changes" and the back button ask for confirmation only when the form was changed.
+- **Why:** Field errors stay where the user is looking, as the prototype designs them. A toast covers every other failure in one place. A retry button would add a state to every request without much benefit: the user can repeat the action. Asking only after a change avoids a dialog on every exit.
+- **Consequences:** The app needs a toast component, added like the other building blocks (ADR-017). The unsaved-changes dialog reuses the confirm dialog from ADR-024.
+
+## ADR-027: Form validation with Zod and React Hook Form
+
+- **Context:** The frontend has four forms: login, registration, new todo and edit todo. Their rules are in ADR-021 and ADR-023. Errors are shown under the field and checked on submit, and leaving a changed form asks for confirmation (ADR-026). The building blocks are our own components on native inputs (ADR-017).
+- **Decision:**
+  - The rules of each form are a [Zod](https://zod.dev/) schema; the form's TypeScript types are inferred from it.
+  - [React Hook Form](https://react-hook-form.com/) manages the form state: values, errors, submitting and whether the form was changed. It is connected to the schemas with `zodResolver` from [`@hookform/resolvers`](https://github.com/react-hook-form/resolvers), which supports Zod 3 and Zod 4 (its README).
+  - Field errors returned by the API, such as a taken username, are shown on their field like the frontend's own errors.
+  - The backend stays the authority: the frontend checks the same rules only to answer sooner.
+- **Why:** Both are widely used for React forms. React Hook Form works with native inputs, which our components are, and gives the "was the form changed" state the unsaved-changes dialog needs. One schema per form keeps the rules and the types in one place.
+- **Considered:** Own form code with Zod only: no extra dependency, but the error, submit and changed state would be written by hand for every form.
+- **To check during implementation** (not verified: the documentation lookup ran out of quota):
+  - how React Hook Form sets a server error on a field, and that validating on submit is its default,
+  - that it works with the React Compiler, which the scaffold enables.
+- **Consequences:** Three new dependencies: `react-hook-form`, `@hookform/resolvers` and `zod`. `zod` must be a version without [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) (see [initial analysis, 4.2](./analysis/01-initial-analysis.md)).

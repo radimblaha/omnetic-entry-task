@@ -25,6 +25,7 @@ Features we considered and left out on purpose, with what it would take to add t
 - **Checking new passwords against known breaches.** [NIST SP 800-63B rev. 4](https://pages.nist.gov/800-63-4/sp800-63b.html#passwordver) (section 3.1.1.2) says a new password must be compared "against a blocklist that contains known commonly used, expected, or compromised passwords" and that this is a SHALL requirement. We knowingly do not meet it for now: the simple way to do it needs an outside service at every registration and a replacement for that service in tests, which is more than this project needs. Two ways to add it:
   - Symfony's [`NotCompromisedPassword`](https://github.com/symfony/symfony-docs/blob/7.4/reference/constraints/NotCompromisedPassword.rst) constraint. It does not send the password: it sends only the first characters of its SHA-1 hash to haveibeenpwned.com and compares the rest locally. By default a failed request throws an exception; `skipOnError: true` accepts the password instead, so an outage would not block registration.
   - A list of common passwords shipped with the backend, checked offline.
+- **Undo after deleting a todo.** A toast with "Undo" after a delete was considered and dropped to keep the scope small ([ADR-024](./docs/decisions.md#adr-024-delete-with-confirmation-and-soft-delete-no-undo)). Todos are soft-deleted, so adding it means a restore endpoint and the toast, without changing the data model.
 
 ## Notes
 
