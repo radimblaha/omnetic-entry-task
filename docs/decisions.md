@@ -10,10 +10,9 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 
 ## Open decisions
 
-| Area    | Topic            | Options                                                                                          | Notes / next step                                                                                                                                                                                                                                     |
-| ------- | ---------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Auth    | Login mechanism  | Symfony's `json_login` authenticator on the firewall; own controller calling `Security::login()` | Needs a deeper look. `json_login` checks the password and starts the session, and works with `login_throttling`, but the firewall handles the endpoint, so the OpenAPI schema probably has to describe it by hand. An own controller is all our code. |
-| Backend | Password hashing | `auto` (bcrypt today); `sodium` (Argon2id)                                                       | bcrypt reads only 72 bytes, NIST wants a maximum of at least 64 characters. To check: sodium in the PHP image, what `auto` picks, the built-in maximum length, Argon2id parameters against OWASP. Sets the maximum password length.                   |
+| Area | Topic           | Options                                                                                          | Notes / next step                                                                                                                                                                                                                                     |
+| ---- | --------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Auth | Login mechanism | Symfony's `json_login` authenticator on the firewall; own controller calling `Security::login()` | Needs a deeper look. `json_login` checks the password and starts the session, and works with `login_throttling`, but the firewall handles the endpoint, so the OpenAPI schema probably has to describe it by hand. An own controller is all our code. |
 
 ## Decided
 
@@ -47,6 +46,7 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 | [ADR-026](#adr-026-form-errors-error-toasts-and-unsaved-changes)                       | Form errors, error toasts and unsaved changes                           | 2026-12-04 |
 | [ADR-027](#adr-027-form-validation-with-zod-and-react-hook-form)                       | Form validation with Zod and React Hook Form                            | 2026-12-04 |
 | [ADR-028](#adr-028-csrf-protection-symfonys-stateless-csrf-json-only-samesitestrict)   | CSRF protection: Symfony's stateless CSRF, JSON only, `SameSite=Strict` | 2026-12-04 |
+| [ADR-029](#adr-029-password-hashing-with-sodium-argon2id)                              | Password hashing with `sodium` (Argon2id)                               | 2026-12-04 |
 
 ---
 
@@ -250,7 +250,7 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 - **Decision:**
   - **Username:** 3 to 32 characters: lower-case letters `a`–`z`, digits and `. _ -`, not starting or ending with `.`, `_` or `-`. Spaces around it are trimmed. Anything else, upper-case letters included, is rejected with an error under the field. The registration form shows the allowed characters as a hint under the field, for example "3–32 characters: lowercase letters a–z, digits and . \_ -". At login the username is not converted: a username typed in upper case does not match, and the login fails with the generic message (ADR-019).
   - **Password:** at least 15 characters, no composition rules (no required capitals, digits or symbols), all characters allowed including Unicode and spaces, each Unicode code point counted as one character, normalized to NFC, never trimmed or truncated. The registration form shows the hint "At least 15 characters." under the field. The show-password toggle from the prototype stays.
-  - The maximum password length is set by the password hashing decision, which is still open.
+  - **Maximum password length:** 128 characters (ADR-029).
 - **Why:** The password rules follow [NIST SP 800-63B rev. 4](https://pages.nist.gov/800-63-4/sp800-63b.html), section 3.1.1.2: passwords used as the only factor "SHALL … be a minimum of 15 characters", verifiers "SHALL NOT impose other composition rules", and "SHALL offer guidance" when the user chooses a password. The [OWASP Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) says the same about length and composition. The username rules are our choice. Plain ASCII avoids the problems of comparing, normalizing and changing the case of other scripts (for example the Turkish dotted and dotless i, or a German ß becoming "SS" in upper case), and with lower case only, no two accounts can differ only in case. Rejecting upper case instead of converting it means the stored username is exactly what the user typed. No separator at the start or end keeps the avatar initials (ADR-022) from coming out empty. 32 characters still fit the top bar on a wide screen.
 - **Consequences:** NIST also requires checking new passwords against a blocklist. That check is knowingly deferred: [README, Considered extensions](../README.md#considered-extensions).
 
@@ -351,3 +351,20 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
   - A request without a valid check gets a 403.
   - Requests from `curl`, tests and other non-browser clients must send an `Origin` header themselves. Swagger UI runs in the browser, so it sends one.
   - CSRF protection only makes sense if state changes never use `GET`, which is also how the API is designed.
+
+## ADR-029: Password hashing with `sodium` (Argon2id)
+
+- **Context:** Passwords are hashed, not encrypted: the stored hash cannot be turned back into the password, and a login compares the hash of the submitted password with it. Symfony's `auto` hasher "automatically selects the best available hasher (currently Bcrypt)" ([passwords.rst](https://github.com/symfony/symfony-docs/blob/7.4/security/passwords.rst)), and the code of its `NativePasswordHasher` defaults to `PASSWORD_BCRYPT`. bcrypt reads at most 72 bytes; for longer passwords Symfony hashes the password with SHA-512 and base64-encodes the result before bcrypt. The [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) recommends Argon2id and says bcrypt "should only be used for password storage in legacy systems where Argon2 and scrypt are not available"; it is cautious about pre-hashing for bcrypt. NIST asks to allow passwords of at least 64 characters (ADR-021).
+- **Decision:**
+  - The `sodium` hasher, with Symfony's default parameters. It calls `sodium_crypto_pwhash_str`, and "Hashes are calculated using the Argon2ID algorithm" ([PHP manual](https://www.php.net/manual/en/function.sodium-crypto-pwhash-str.php)).
+  - Passwords are at most 128 characters long. NIST asks for at least 64; 128 is our choice.
+  - The test environment uses the lowest parameters, as the Symfony docs show for tests, so that tests stay fast.
+- **Why:** Argon2id is OWASP's first choice, and with it the 72-byte limit and the pre-hashing do not apply.
+- **Checked:**
+  - **The default parameters exceed the OWASP minimum.** The code of Symfony's `SodiumPasswordHasher` (7.4) uses at least 4 operations and at least 64 MiB of memory (`max(4, SODIUM_CRYPTO_PWHASH_OPSLIMIT_INTERACTIVE)`, `max(64 * 1024 * 1024, …)`). OWASP's minimum is 19 MiB, 2 iterations and 1 degree of parallelism. The comparison is ours.
+  - **The PHP image has sodium.** The official `php:8.4-fpm` (Debian bookworm) Dockerfile builds it with `--with-sodium=shared` and enables it with `RUN docker-php-ext-enable sodium` ([Dockerfile](https://github.com/docker-library/php/blob/master/8.4/bookworm/fpm/Dockerfile)). The Alpine variant was not checked.
+  - **The hasher needs libsodium 1.0.14 or newer** (its `isSupported()`).
+  - **The hasher rejects passwords that are too long.** It uses Symfony's `CheckPasswordLengthTrait`: hashing a password that is too long throws an exception, and verifying it returns false. The trait's exact limit was not checked; the docs ask custom hashers to reject passwords longer than 4096 characters. Our own limit of 128 is validated before hashing anyway.
+- **Consequences:**
+  - Each hash uses at least 64 MiB of memory and takes a moment, which is the point: it makes guessing passwords expensive. With the attempt limits from ADR-019 this is fine for our load (our assessment). In production the parameters would be tuned to the measured load, based on monitoring data.
+  - A stored hash is 96 characters long (passwords.rst).
