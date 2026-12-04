@@ -10,11 +10,10 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 
 ## Open decisions
 
-| Area    | Topic                   | Options                                                                                          | Notes / next step                                                                                                                                                                                                                                     |
-| ------- | ----------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Backend | CSRF protection (bonus) | Symfony built-in CSRF; own double-submit cookie                                                  |                                                                                                                                                                                                                                                       |
-| Auth    | Login mechanism         | Symfony's `json_login` authenticator on the firewall; own controller calling `Security::login()` | Needs a deeper look. `json_login` checks the password and starts the session, and works with `login_throttling`, but the firewall handles the endpoint, so the OpenAPI schema probably has to describe it by hand. An own controller is all our code. |
-| Backend | Password hashing        | `auto` (bcrypt today); `sodium` (Argon2id)                                                       | bcrypt reads only 72 bytes, NIST wants a maximum of at least 64 characters. To check: sodium in the PHP image, what `auto` picks, the built-in maximum length, Argon2id parameters against OWASP. Sets the maximum password length.                   |
+| Area    | Topic            | Options                                                                                          | Notes / next step                                                                                                                                                                                                                                     |
+| ------- | ---------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Auth    | Login mechanism  | Symfony's `json_login` authenticator on the firewall; own controller calling `Security::login()` | Needs a deeper look. `json_login` checks the password and starts the session, and works with `login_throttling`, but the firewall handles the endpoint, so the OpenAPI schema probably has to describe it by hand. An own controller is all our code. |
+| Backend | Password hashing | `auto` (bcrypt today); `sodium` (Argon2id)                                                       | bcrypt reads only 72 bytes, NIST wants a maximum of at least 64 characters. To check: sodium in the PHP image, what `auto` picks, the built-in maximum length, Argon2id parameters against OWASP. Sets the maximum password length.                   |
 
 ## Decided
 
@@ -47,6 +46,7 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 | [ADR-025](#adr-025-todo-list-two-line-descriptions-order-two-empty-states)             | Todo list: two-line descriptions, order, two empty states               | 2026-12-04 |
 | [ADR-026](#adr-026-form-errors-error-toasts-and-unsaved-changes)                       | Form errors, error toasts and unsaved changes                           | 2026-12-04 |
 | [ADR-027](#adr-027-form-validation-with-zod-and-react-hook-form)                       | Form validation with Zod and React Hook Form                            | 2026-12-04 |
+| [ADR-028](#adr-028-csrf-protection-symfonys-stateless-csrf-json-only-samesitestrict)   | CSRF protection: Symfony's stateless CSRF, JSON only, `SameSite=Strict` | 2026-12-04 |
 
 ---
 
@@ -330,3 +330,24 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
   - how React Hook Form sets a server error on a field, and that validating on submit is its default,
   - that it works with the React Compiler, which the scaffold enables.
 - **Consequences:** Three new dependencies: `react-hook-form`, `@hookform/resolvers` and `zod`. `zod` must be a version without [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) (see [initial analysis, 4.2](./analysis/01-initial-analysis.md)).
+
+## ADR-028: CSRF protection: Symfony's stateless CSRF, JSON only, `SameSite=Strict`
+
+- **Context:** The assignment says "CSRF protection is a bonus". CSRF does not depend on how a form is built: the browser attaches the session cookie to a request that another site sends to our API, so it concerns a single-page app with cookie auth too. The [OWASP CSRF Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html): "CSRF tokens are still essential for web applications that rely on cookies for authentication", and `SameSite` "is useful as a defense-in-depth control but it does not replace a proper CSRF defense in most deployments".
+- **Decision:** Three layers:
+  - **`SameSite=Strict` session cookie** (ADR-018): the browser does not send it with requests from other sites.
+  - **Symfony's standard stateless CSRF protection** ([CSRF docs](https://symfony.com/doc/current/security/csrf.html), "Stateless CSRF Tokens"): "Symfony checks the `Origin` and `Referer` headers of the incoming HTTP request. If either header matches the application's target origin (i.e. its domain), the token is considered valid." State-changing endpoints are protected with the `#[IsCsrfTokenValid]` attribute, limited to the state-changing methods with its `methods` option.
+  - **The API accepts only JSON:** a state-changing request whose `Content-Type` is not `application/json` is rejected. A plain HTML form on another site cannot send JSON (our understanding of browser behavior, not checked against a source).
+  - **A state-changing request with neither an `Origin` nor a `Referer` header, or with `Origin: null`, is rejected with a 403.** OWASP recommends rejecting it, since a missing header is no evidence that the request came from us (from a summary of the cheat sheet, not its exact words), and for Fetch Metadata headers it calls blocking on absence "Fail-safe (recommended for sensitive endpoints)". Browsers add `Origin` to "cross origin requests" and to "same-origin requests except for `GET` or `HEAD` requests" ([MDN, Origin](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Origin)), so our own state-changing requests always carry it; `null` appears only in special cases such as cross-origin redirects and sandboxed iframes (MDN).
+  - The double-submit cookie and header (`check_header`) is not used.
+- **Why:** It is the framework's own mechanism, needs no token handling in the frontend and works without the session. The double-submit token is described in the docs as optional "defense-in-depth" that requires JavaScript; with the three layers above it would add code on both sides for little gain (our assessment).
+- **Versions** (from the [7.4 docs source](https://github.com/symfony/symfony-docs/blob/7.4/security/csrf.rst)): stateless CSRF since Symfony 7.2, `#[IsCsrfTokenValid]` since 7.1, its `methods` option since 7.3, and `tokenSource` (reading the token from a header) since 7.4.
+- **To resolve during implementation** (the docs do not say):
+  - Whether Symfony's check already rejects a request with neither header or with `Origin: null`. If not, we add our own check.
+  - Whether a request must still carry a token value when its `Origin` matches, and if so what the frontend sends (with `tokenSource` it can come in a header).
+  - The origin Symfony considers its own. The frontend runs on `http://localhost:5173` and the API behind nginx on another port, so their origins differ. A likely solution is to serve the API through the Vite dev server's proxy, so the browser sees one origin; the docs also say a reverse proxy must be configured so that Symfony knows its origin.
+  - How login and logout are protected. The docs say the `authenticate` and `logout` token IDs are "used by default in the Symfony Security component"; the details depend on the open login-mechanism decision.
+- **Consequences:**
+  - A request without a valid check gets a 403.
+  - Requests from `curl`, tests and other non-browser clients must send an `Origin` header themselves. Swagger UI runs in the browser, so it sends one.
+  - CSRF protection only makes sense if state changes never use `GET`, which is also how the API is designed.
