@@ -139,14 +139,13 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
   - The number column is a fixed-size `INT` (32-bit, up to 2,147,483,647). The digits setting is validated when the application boots: it must be between 1 and 9, so that the largest key always fits into the column. The prefix is validated as well.
   - Creating a todo whose number would exceed `10^digits − 1` is rejected with a clear error message, and the counter does not move. The planned implementation adds the limit to the counter update (`… WHERE last_number < :max RETURNING last_number`), so no row comes back when the limit is reached.
   - Raising the number of digits is always safe. Lowering it below the length of the highest number already given out is a configuration error, because existing keys would no longer match the format and new todos would be rejected.
-  - **The error is reported in two places:**
-    - **Container log, at start:** the PHP container's entrypoint runs a console command after the migrations. It compares the digits setting with `MAX(last_number)` and writes a clear error to the log, which shows up in the `docker compose up` output. The container keeps running.
-    - **JSON error for the user:** creating a todo that the configured format cannot hold returns a JSON error with a message saying so; the frontend shows it like any other API error. The rest of the API keeps working, and existing todos are listed with their longer keys.
+  - **At start, the container stops:** the PHP container's entrypoint runs a console command after the migrations. It compares the digits setting with `MAX(last_number)`. If the setting is too small, it writes a clear error to the log, which shows up in the `docker compose up` output, and the container exits.
+  - **At runtime, the user gets a JSON error:** creating a todo that the configured format cannot hold returns a JSON error with a message saying so; the frontend shows it like any other API error. This covers a configuration change while the app runs, and a user simply reaching the last number.
 - **Why:**
-  - The person who changes the configuration reads the log, and finds out immediately, before anyone uses the app.
-  - The user who hits the problem gets a specific message instead of a generic failure.
-  - The JSON error comes from the creation guard that exists anyway, so there is no extra check per request and no cache.
+  - A wrong setting is found before anyone uses the app, by whoever changed it, in the log.
+  - A runtime change is possible: Symfony reads the `.env` file "on every request", and "you don't need to clear the Symfony cache or restart the PHP container if you're using Docker" ([Symfony docs](https://github.com/symfony/symfony-docs/blob/7.4/configuration.rst)). Editing `.env` in a running container therefore skips the start check, and the creation guard catches it.
+  - The runtime guard is the limit in the counter update, which exists anyway, so there is no extra check per request and no cache.
 - **Considered:**
-  - Stopping the container when the check fails: the clearest signal in the log, but the whole API would be down, and the frontend could only show "server unavailable".
-  - Checking on the first request: PHP-FPM keeps no state between requests, so the result would have to be cached and invalidated, with the error seen by users rather than by whoever changed the configuration.
-- **Consequences:** The prefix and digits come from the container's environment variables, which only change with a container restart, and the restart runs the check again. Creating todos is checked on every create, so the guard holds even if the log is missed.
+  - Keeping the container running after a failed start check, so that the frontend could show the error too: the API would run with a known wrong configuration.
+  - Checking on the first request: PHP-FPM keeps no state between requests, so the result would have to be cached and invalidated.
+- **Consequences:** With a wrong setting, the whole API is down until the configuration is fixed, and the frontend can only show that the server is unavailable. Environment variables set on the container itself cannot change without a restart, and values in `.env` "never" overwrite them (same Symfony docs).
