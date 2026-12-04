@@ -10,19 +10,18 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 
 ## Open decisions
 
-| Area       | Topic                              | Options                                                                                              | Notes / next step                                                                               |
-| ---------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Backend    | CSRF protection (bonus)            | Symfony built-in CSRF; own double-submit cookie                                                      |                                                                                                 |
-| Frontend   | Component system                   | Own components in Tailwind; shadcn/ui (Radix + Tailwind, source copied into the repo); a mix of both | To be validated first. The tokens must drive the shadcn theme cleanly, not as a second palette. |
-| UI         | Logout placement                   | Menu on the avatar (proposal)                                                                        | The prototype has no logout UI.                                                                 |
-| UI         | User name display                  | Username in the greeting and avatar, initials from the username (proposal)                           | The prototype shows "Anette Black" and "Hello Anette!"; registration collects only a username.  |
-| UI         | Delete confirmation                | Delete immediately (as the prototype); confirm dialog; undo                                          |                                                                                                 |
-| UI         | Description in the list            | Full text (as the prototype); truncated                                                              | The detail shows the todo "in full length", which suggests the list does not.                   |
-| UI         | Order of todos                     | Oldest first (as the prototype); newest first                                                        | Within the To-do and Completed sections.                                                        |
-| UI         | After registration                 | Log in automatically (as the prototype); go to login                                                 |                                                                                                 |
-| UI         | API error states                   | Inline message; toast                                                                                | The prototype only designs "The field is mandatory".                                            |
-| Validation | Username, password and title rules | Allowed characters, minimum and maximum lengths, case sensitivity of usernames                       | The assignment defines none.                                                                    |
-| Auth       | Session expiry                     | Redirect to login with a message; silent redirect                                                    |                                                                                                 |
+| Area       | Topic                              | Options                                                                        | Notes / next step                                                                              |
+| ---------- | ---------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| Backend    | CSRF protection (bonus)            | Symfony built-in CSRF; own double-submit cookie                                |                                                                                                |
+| UI         | Logout placement                   | Menu on the avatar (proposal)                                                  | The prototype has no logout UI.                                                                |
+| UI         | User name display                  | Username in the greeting and avatar, initials from the username (proposal)     | The prototype shows "Anette Black" and "Hello Anette!"; registration collects only a username. |
+| UI         | Delete confirmation                | Delete immediately (as the prototype); confirm dialog; undo                    |                                                                                                |
+| UI         | Description in the list            | Full text (as the prototype); truncated                                        | The detail shows the todo "in full length", which suggests the list does not.                  |
+| UI         | Order of todos                     | Oldest first (as the prototype); newest first                                  | Within the To-do and Completed sections.                                                       |
+| UI         | After registration                 | Log in automatically (as the prototype); go to login                           |                                                                                                |
+| UI         | API error states                   | Inline message; toast                                                          | The prototype only designs "The field is mandatory".                                           |
+| Validation | Username, password and title rules | Allowed characters, minimum and maximum lengths, case sensitivity of usernames | The assignment defines none.                                                                   |
+| Auth       | Session expiry                     | Redirect to login with a message; silent redirect                              |                                                                                                |
 
 ## Decided
 
@@ -44,6 +43,7 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 | [ADR-014](#adr-014-key-prefix-and-digits-as-yaml-parameters)                           | Key prefix and digits as YAML parameters                                | 2026-12-04 |
 | [ADR-015](#adr-015-backend-runs-in-dev-mode-prod-by-switching-app_env)                 | Backend runs in dev mode, prod by switching `APP_ENV`                   | 2026-12-04 |
 | [ADR-016](#adr-016-routing-with-tanstack-router)                                       | Routing with TanStack Router                                            | 2026-12-04 |
+| [ADR-017](#adr-017-own-components-in-tailwind-radix-for-the-quick-actions-menu)        | Own components in Tailwind, Radix for the quick actions menu            | 2026-12-04 |
 
 ---
 
@@ -72,6 +72,7 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 - **Context:** The assignment says design tokens "live in `src/theme/tokens.ts` — wire them into any styling solution you like". The scaffold ships with styled-components, but the assignment does not require it.
 - **Decision:** Tailwind CSS.
 - **Why:** The assignment allows any styling solution. Tailwind is the styling layer of shadcn/ui, which is a candidate for the component system (see open decisions), so the two fit together. The design tokens map directly onto the Tailwind theme, with one source of truth for colors and typography.
+- **Update (ADR-017):** shadcn/ui was not chosen for the component system. Tailwind stays: the tokens still map directly onto its theme, and the own components are written with it.
 - **Consequences:** The tokens from `tokens.ts` become the Tailwind theme. styled-components and `GlobalStyles.tsx` are removed.
 
 ## ADR-005: Data fetching with TanStack Query
@@ -180,3 +181,16 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
   - Its cost in the bundle is slightly smaller: +27.6 KiB gzip against +32.3 KiB.
 - **Considered:** React Router 8 in data mode: far more downloads, and a faster first render in our test.
 - **Consequences:** The first render was about 5 ms slower on a normal CPU and about 40 ms slower with the CPU slowed down 4×, consistently in our test. Popularity did not decide: both are widely used.
+
+## ADR-017: Own components in Tailwind, Radix for the quick actions menu
+
+- **Context:** The assignment requires a "component system: basic building blocks (Button, Checkbox, Card…)". The UI must match the prototype closely (ADR-008), and it must be accessible: keyboard use, visible focus, labels, errors tied to their fields, enough contrast. The prototype needs buttons (primary, ghost, delete, full width), a card, a round checkbox, text fields with a label, a required mark, an error and a password toggle, a textarea, an avatar, an alert, a back button, an empty state and the quick actions menu.
+- **Decision:**
+  - The building blocks are our own React components styled with Tailwind, on native elements (`<button>`, `<input>`, `<label>`, `<textarea>`). We add the accessibility they do not give for free: visible focus, `aria-invalid` and `aria-describedby` for field errors, and checked contrast.
+  - The quick actions menu uses the `DropdownMenu` primitive from [Radix](https://www.radix-ui.com/primitives/docs/components/dropdown-menu) (`radix-ui` package), unstyled, with our Tailwind classes. It provides keyboard navigation, focus handling, closing on Escape or an outside click, and the ARIA roles.
+  - Other Radix primitives are added the same way only if an open UI decision needs one (for example a confirm dialog).
+- **Considered:**
+  - [shadcn/ui](https://ui.shadcn.com/docs/installation/vite): accessible components copied into the repository, but it needs a `@/` path alias, a `components.json` and its own theme of CSS variables, and every component would have to be restyled to match the prototype. More generated code to understand and own for about six simple components.
+  - Everything our own, the menu included: no dependency, but an accessible menu is easy to get wrong.
+- **Why:** The components match the prototype directly, colors come from one source (the tokens), and every line is ours, which matters because the project is extended live in the interview ("submit only code you own"). The one part where accessibility is hard, the menu, comes from a library built for it.
+- **Notes:** Radix has no button or input primitive; native elements cover them (the [`radix-ui` package](https://registry.npmjs.org/radix-ui/latest) lists its primitives as dependencies). Its password toggle field is exported as `unstable_PasswordToggleField` ([docs](https://www.radix-ui.com/primitives/docs/components/password-toggle-field)), so the password toggle is our own.
