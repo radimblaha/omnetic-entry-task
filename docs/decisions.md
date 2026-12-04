@@ -43,6 +43,7 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 | [ADR-012](#adr-012-store-the-todo-number-build-the-key-on-read)                        | Store the todo number, build the key on read                            | 2026-12-03 |
 | [ADR-013](#adr-013-key-number-limits-and-configuration-checks)                         | Key number limits and configuration checks                              | 2026-12-03 |
 | [ADR-014](#adr-014-key-prefix-and-digits-as-yaml-parameters)                           | Key prefix and digits as YAML parameters                                | 2026-12-04 |
+| [ADR-015](#adr-015-backend-runs-in-dev-mode-prod-by-switching-app_env)                 | Backend runs in dev mode, prod by switching `APP_ENV`                   | 2026-12-04 |
 
 ---
 
@@ -160,3 +161,10 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
   - A JSON file: possible, but not how Symfony is normally configured, and we would have to load it ourselves.
 - **Why:** It matches the assignment's wording, YAML is Symfony's usual configuration format, and the whole setting is in one place, easy to show and change in the interview.
 - **Consequences:** In debug mode, Symfony rebuilds its cached configuration when the file changes, so a change applies from the next request without the start check (ADR-013). Outside debug mode, a change needs `cache:clear`.
+
+## ADR-015: Backend runs in dev mode, prod by switching `APP_ENV`
+
+- **Context:** Symfony runs in a `dev` or `prod` environment, selected by the `APP_ENV` variable. In `prod`, the compiled configuration is not rebuilt when files change, so every change needs `cache:clear` ([Symfony docs](https://github.com/symfony/symfony-docs/blob/7.4/deployment.rst)). The project runs locally with `docker compose up` and is extended live in the interview.
+- **Decision:** One `docker-compose.yml` with `APP_ENV=dev` by default. `prod` works by setting `APP_ENV=prod` and running `cache:clear`; the README says how. Nothing else is built for `prod`.
+- **Why:** Both modes come with Symfony, so supporting both costs one variable. `dev` applies changes immediately, which suits the live extension. A separate production setup adds steps and gives nothing for the review.
+- **Consequences:** In `dev`, unhandled exceptions return more detail. The API's expected errors (validation, key limit, 401, 404) have their own JSON responses in both modes.
