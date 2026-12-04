@@ -165,6 +165,6 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 ## ADR-015: Backend runs in dev mode, prod by switching `APP_ENV`
 
 - **Context:** Symfony runs in a `dev` or `prod` environment, selected by the `APP_ENV` variable. In `prod`, the compiled configuration is not rebuilt when files change, so every change needs `cache:clear` ([Symfony docs](https://github.com/symfony/symfony-docs/blob/7.4/deployment.rst)). The project runs locally with `docker compose up` and is extended live in the interview.
-- **Decision:** One `docker-compose.yml` with `APP_ENV=dev` by default. `prod` works by setting `APP_ENV=prod` and running `cache:clear`; the README says how. Nothing else is built for `prod`.
+- **Decision:** One `docker-compose.yml` with `APP_ENV=dev` by default. `prod` works by setting `APP_ENV=prod`. Symfony builds the `prod` cache on the first request if it does not exist; after a change to configuration or code, `cache:clear` rebuilds it. The README says how. Nothing else is built for `prod`.
 - **Why:** Both modes come with Symfony, so supporting both costs one variable. `dev` applies changes immediately, which suits the live extension. A separate production setup adds steps and gives nothing for the review.
 - **Consequences:** In `dev`, unhandled exceptions return more detail. The API's expected errors (validation, key limit, 401, 404) have their own JSON responses in both modes.
