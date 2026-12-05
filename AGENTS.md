@@ -20,6 +20,8 @@ Full-stack todo app "Zentask", built as the Omnetic entry task.
 
 - `README.task.md`: the assignment brief and submission checklist
 - `README.md`: the project README (setup, notes)
+- `backend/`: Symfony API (PHP-FPM; nginx config and entrypoint in `backend/docker/`)
+- `docker-compose.yml`: nginx, PHP-FPM and PostgreSQL for `docker compose up`
 - `src/`: React + TypeScript frontend source
 - `src/theme/tokens.ts`: design tokens (colors, typography)
 - `prototype/index.html`: clickable prototype with mocked data (the design to match)
@@ -35,8 +37,14 @@ Full-stack todo app "Zentask", built as the Omnetic entry task.
 - `npm run typecheck`: TypeScript check, no emit
 - `npm run eslint` / `npm run prettify`: auto-fix lint and formatting (writes files)
 
+Backend (run with the stack started by `docker compose up`):
+
+- `docker compose exec php composer check`: PHP CS Fixer (check only), PHPStan and PHPUnit
+- `docker compose exec php composer cs`: auto-fix the PHP formatting (writes files)
+- `docker compose exec php bin/console …`: Symfony console
+
 Code must pass, before every commit:
-`npm run lint && npm run format:check && npm run typecheck && npm test`
+`npm run lint && npm run format:check && npm run typecheck && npm test`, and when `backend/` changed, `docker compose exec php composer check`.
 
 There is no pre-commit hook or CI, so run the checks yourself. Code generated or copied in by a tool (for example a component CLI or a code generator) follows the same Prettier, ESLint and TypeScript config: run `npm run prettify` and `npm run eslint` on it, fix what remains by hand, then run the checks.
 
