@@ -52,10 +52,13 @@ test('Delete asks for confirmation first', async () => {
     '“Lunch with Eddie” will be deleted. This cannot be undone.'
   );
 
-  // Cancel keeps the todo.
+  // Cancel keeps the todo, and focus goes back to its `⋮` button.
   fireEvent.click(within(dialog).getByRole('button', {name: 'Cancel'}));
   await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
   expect(screen.getByRole('link', {name: 'Lunch with Eddie'})).toBeInTheDocument();
+  await waitFor(() =>
+    expect(screen.getByRole('button', {name: 'More actions for Lunch with Eddie'})).toHaveFocus()
+  );
 
   // Confirming removes it, and the list stays on its page.
   menu = await openMenu('Lunch with Eddie');
@@ -67,6 +70,35 @@ test('Delete asks for confirmation first', async () => {
     expect(screen.queryByRole('link', {name: 'Lunch with Eddie'})).not.toBeInTheDocument()
   );
   expect(router.state.location.pathname).toBe('/');
+  // Its button is gone with it, so focus goes to the next row's.
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', {name: 'More actions for Meeting with Isabelle'})
+    ).toHaveFocus()
+  );
+});
+
+/** Deletes a todo through its quick actions menu and the confirm dialog. */
+async function deleteTodo(title: string) {
+  const menu = await openMenu(title);
+  fireEvent.click(within(menu).getByRole('menuitem', {name: 'Delete'}));
+  const dialog = await screen.findByRole('alertdialog');
+  fireEvent.click(within(dialog).getByRole('button', {name: 'Delete'}));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+}
+
+test('after deleting the last row, focus goes to the previous one, then to "Add task"', async () => {
+  renderApp('/');
+
+  await deleteTodo('Meeting with Isabelle');
+  await waitFor(() =>
+    expect(screen.getByRole('button', {name: 'More actions for Lunch with Eddie'})).toHaveFocus()
+  );
+
+  await deleteTodo('Lunch with Eddie');
+  await deleteTodo('Work on the first book chapter');
+  await deleteTodo('Meeting with the contributors');
+  await waitFor(() => expect(screen.getByRole('link', {name: /Add task/})).toHaveFocus());
 });
 
 test('the avatar menu logs out to the login page', async () => {

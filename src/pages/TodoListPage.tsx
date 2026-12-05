@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useRef, useState} from 'react';
 import {Link} from '@tanstack/react-router';
 import {useTranslation} from 'react-i18next';
 import type {Todo} from '../api/types';
@@ -28,7 +28,25 @@ export function TodoListPage() {
       current.map((item) => (item.key === todo.key ? toggleFixtureTodo(item) : item))
     );
 
+  // Where focus goes after a confirmed delete, as the deleted row's `⋮` button that opened the
+  // dialog goes with the row: the next row's button, or the previous one's, or "Add task" when
+  // the list is then empty. Left empty on Cancel, so focus goes back to the `⋮` button.
+  const list = useRef<HTMLDivElement>(null);
+  const addLink = useRef<HTMLAnchorElement>(null);
+  const focusAfterDelete = useRef<HTMLElement | null>(null);
+
+  const startDelete = (todo: Todo) => {
+    focusAfterDelete.current = null;
+    setDeleting(todo);
+  };
+
   const confirmDelete = () => {
+    const buttons = Array.from(
+      list.current?.querySelectorAll<HTMLElement>('[data-todo-actions]') ?? []
+    );
+    const index = buttons.findIndex((button) => button.dataset.todoActions === deleting?.key);
+    focusAfterDelete.current = buttons[index + 1] ?? buttons[index - 1] ?? addLink.current;
+
     setTodos((current) => current.filter((item) => item.key !== deleting?.key));
     setDeleting(null);
   };
@@ -42,16 +60,19 @@ export function TodoListPage() {
           <h1 className={pageHeading}>{t('todoList.greeting', {username: fixtureUsername})}</h1>
           <p className="text-small text-text-tertiary">{today}</p>
         </div>
-        <Link to="/new" className={cx(buttonClassName(), 'shrink-0')}>
+        <Link ref={addLink} to="/new" className={cx(buttonClassName(), 'shrink-0')}>
           {t('todoList.add')}
           <AddIcon />
         </Link>
       </div>
-      <TodoList todos={todos} onToggle={toggle} onDelete={setDeleting} />
+      <div ref={list}>
+        <TodoList todos={todos} onToggle={toggle} onDelete={startDelete} />
+      </div>
       <DeleteTodoDialog
         todo={deleting}
         onConfirm={confirmDelete}
         onCancel={() => setDeleting(null)}
+        returnFocusRef={focusAfterDelete}
       />
     </Card>
   );

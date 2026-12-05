@@ -70,6 +70,8 @@ export function TodoItem({todo, onToggle, onDelete}: TodoItemProps) {
           <button
             type="button"
             aria-label={t('todo.moreActions', {title: todo.title})}
+            // Lets the list find a row's button to give focus to after a delete.
+            data-todo-actions={todo.key}
             // The prototype's `.more`: 34 × 22px around an 18px `⋮`.
             className={cx(
               'shrink-0 rounded-md px-[9px] py-[3px] text-text-secondary hover:bg-fill-gray data-[state=open]:bg-fill-gray',
