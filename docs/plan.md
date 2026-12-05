@@ -36,7 +36,7 @@ The two sides meet at the end of the phase: a request from the frontend's dev se
 - NelmioApiDocBundle with Swagger UI (ADR-011).
 - PHPUnit with a test database, run with `docker compose exec` (the exact command goes to the README).
 - `.gitignore`, `.prettierignore` and `.eslintignore` cover `backend/vendor/`, `backend/var/` and the database data. Jest gets `roots: ['<rootDir>/src']`, so it never walks `backend/` (ADR-003).
-- Decide: static analysis and code style for PHP (open decision).
+- PHP CS Fixer and PHPStan (ADR-036).
 
 ### Frontend
 
