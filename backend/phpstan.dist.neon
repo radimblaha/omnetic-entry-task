@@ -1,0 +1,14 @@
+# Static analysis (ADR-036). Extensions for Symfony and Doctrine are loaded by
+# phpstan/extension-installer.
+parameters:
+    level: max
+    # bin/ and public/ hold the front controllers from the Symfony skeleton.
+    paths:
+        - config/
+        - src/
+        - tests/
+    excludePaths:
+        - config/reference.php
+        - tests/object-manager.php
+    doctrine:
+        objectManagerLoader: tests/object-manager.php

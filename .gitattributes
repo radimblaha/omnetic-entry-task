@@ -1,0 +1,5 @@
+# Files run inside the Linux containers must keep LF line endings, also in a
+# Windows checkout with core.autocrlf=true: a CRLF shebang ("#!/bin/sh\r")
+# stops the PHP container at start.
+*.sh text eol=lf
+backend/bin/* text eol=lf

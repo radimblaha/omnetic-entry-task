@@ -6,7 +6,45 @@ A full-stack todo app built as the Omnetic entry task.
 
 ## Status
 
-Work in progress. Setup instructions and the location of the OpenAPI schema will be added here as the backend and frontend land.
+Work in progress, built in phases: [docs/plan.md](./docs/plan.md).
+
+## Running it
+
+Requirements: Docker with Compose, and Node.js `^20.19.0 || >=22.0.0`.
+
+1. Start the backend and its database:
+
+   ```bash
+   docker compose up
+   ```
+
+   The first start installs the PHP dependencies, which takes a few minutes. The API is ready when the `php` service is healthy, on `http://localhost:8000`.
+
+2. In another terminal, start the frontend:
+
+   ```bash
+   npm install
+   npm start
+   ```
+
+   It runs on `http://localhost:5173` and sends `/api` requests to the backend through the Vite dev server.
+
+Notes:
+
+- **The backend runs in Symfony's `dev` environment, with debug on.** Error responses then carry the exception message in `detail`, which can include SQL errors and other internals. It is meant for local development only.
+- **On a Linux host, `composer install` runs as root inside the container.** `backend/vendor/` and the PHP tools' cache files then belong to root on the host, and `backend/var/` to the container's `www-data` user (UID 33). Removing them from the host needs `sudo`, or running the removal inside the container (`docker compose exec php rm -rf vendor`). Not checked with Docker Desktop on macOS or Windows, which shares files with the container differently.
+
+## OpenAPI schema
+
+Generated from the code by NelmioApiDocBundle (ADR-011), served by the running backend:
+
+- Swagger UI: `http://localhost:8000/api/doc`
+- JSON: `http://localhost:8000/api/doc.json`
+
+## Checks
+
+- Frontend: `npm run lint && npm run format:check && npm run typecheck && npm test`
+- Backend, with the stack running: `docker compose exec php composer check` (PHP CS Fixer, PHPStan, PHPUnit). The tests run against their own database, `zentask_test`, which the command creates and migrates first.
 
 ## Documentation
 
