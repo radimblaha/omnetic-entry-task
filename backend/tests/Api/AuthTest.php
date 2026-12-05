@@ -106,7 +106,10 @@ final class AuthTest extends WebTestCase
 
         $this->client->request('POST', '/api/logout', server: $this->fromTheApp());
         self::assertResponseStatusCodeSame(204);
-        // The cookie is deleted; no new, empty session takes its place.
+        // The cookie is deleted; no new, empty session takes its place. This once failed: Symfony
+        // stored the CSRF check's method in the session emptied by logout, which saved it as a new
+        // session with a 30-day cookie. SameOriginListener now prevents that
+        // (docs/analysis/05-login-session-and-csrf.md, "Logout and the CSRF strategy").
         self::assertNull($this->sessionId());
 
         $this->client->request('GET', '/api/me');

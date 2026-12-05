@@ -10,9 +10,7 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 
 ## Open decisions
 
-| Area     | Topic                               | Options                                                                                                                                                   | Notes / next step                                                                                                                                                                                                    |
-| -------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Security | Where the CSRF check runs (ADR-028) | One `kernel.request` listener for every state-changing `/api/` request (proposed, already in the code); `#[IsCsrfTokenValid]` per controller (as decided) | The attribute cannot protect `json_login`, which authenticates before any controller, and it requires a token value the frontend would send for nothing. See [analysis 05](./analysis/05-login-session-and-csrf.md). |
+None at the moment. A new open question gets a row here with the columns Area, Topic, Options and Notes / next step.
 
 ## Decided
 
@@ -346,7 +344,7 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 - **Context:** The assignment says "CSRF protection is a bonus". CSRF does not depend on how a form is built: the browser attaches the session cookie to a request that another site sends to our API, so it concerns a single-page app with cookie auth too. The [OWASP CSRF Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html): "CSRF tokens are still essential for web applications that rely on cookies for authentication", and `SameSite` "is useful as a defense-in-depth control but it does not replace a proper CSRF defense in most deployments".
 - **Decision:** Three layers:
   - **`SameSite=Strict` session cookie** (ADR-018): the browser does not send it with requests from other sites.
-  - **Symfony's standard stateless CSRF protection** ([CSRF docs](https://symfony.com/doc/current/security/csrf.html), "Stateless CSRF Tokens"): "Symfony checks the `Origin` and `Referer` headers of the incoming HTTP request. If either header matches the application's target origin (i.e. its domain), the token is considered valid." State-changing endpoints are protected with the `#[IsCsrfTokenValid]` attribute, limited to the state-changing methods with its `methods` option.
+  - **Symfony's standard stateless CSRF protection** ([CSRF docs](https://symfony.com/doc/current/security/csrf.html), "Stateless CSRF Tokens"): "Symfony checks the `Origin` and `Referer` headers of the incoming HTTP request. If either header matches the application's target origin (i.e. its domain), the token is considered valid." One `kernel.request` listener, `SameOriginListener`, runs this check for every state-changing request to `/api/`, login and logout included, before the firewall. A request listener is Symfony's counterpart of a middleware. (Changed during implementation, [analysis 05](./analysis/05-login-session-and-csrf.md): the decision was the `#[IsCsrfTokenValid]` attribute on each controller.)
   - **The API accepts only JSON:** a state-changing request whose `Content-Type` is not `application/json` is rejected. A plain HTML form on another site cannot send JSON (our understanding of browser behavior, not checked against a source).
   - **A state-changing request with neither an `Origin` nor a `Referer` header, or with `Origin: null`, is rejected with a 403.** OWASP recommends rejecting it, since a missing header is no evidence that the request came from us (from a summary of the cheat sheet, not its exact words), and for Fetch Metadata headers it calls blocking on absence "Fail-safe (recommended for sensitive endpoints)". Browsers add `Origin` to "cross origin requests" and to "same-origin requests except for `GET` or `HEAD` requests" ([MDN, Origin](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Origin)), so our own state-changing requests always carry it; `null` appears only in special cases such as cross-origin redirects and sandboxed iframes (MDN).
   - The double-submit cookie and header (`check_header`) is not used.
@@ -357,12 +355,15 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
   - No token value is needed from the frontend: passing the cookie name as the value makes Symfony check the headers only.
   - Symfony's own origin is the request's scheme, host and port. The frontend calls the API through the Vite dev server's proxy, which keeps the `Host` header, so both see `http://localhost:5173`. Behind a reverse proxy, trusted proxies must be configured.
   - Login and logout are covered by the same check, which runs before the firewall.
-  - **Open:** the check does not run through `#[IsCsrfTokenValid]` but in one `kernel.request` listener, `SameOriginListener`, for every state-changing `/api/` request. See the open decisions table.
+  - The check runs in one `kernel.request` listener instead of `#[IsCsrfTokenValid]` (see "Considered").
   - The listener removes the request attribute in which Symfony would store the check's method in the session. We never use double-submit, so it protects nothing, and after logout it turned the emptied session into a new one.
 - **Consequences:**
   - A request without a valid check gets a 403.
   - Requests from `curl`, tests and other non-browser clients must send an `Origin` header themselves. Swagger UI runs in the browser, so it sends one.
   - CSRF protection only makes sense if state changes never use `GET`, which is also how the API is designed.
+- **Considered:**
+  - **`#[IsCsrfTokenValid]` on each controller** (the original decision). It runs when the controller is called, but `json_login` checks the password earlier, in the firewall, so it cannot protect the login. It also throws when the request carries no token value, so the frontend would send one for nothing. And it has to be added to every new endpoint; a forgotten one would be unprotected.
+  - **The firewall's `enable_csrf`**: Symfony's standard login protection, but only `form_login` has it. It checks a token sent in a form field (`_csrf_token`) through a `CsrfTokenBadge` on the login's passport. `json_login` has no such option, and logout and the todo endpoints would still need their own check.
 
 ## ADR-029: Password hashing with `sodium` (Argon2id)
 

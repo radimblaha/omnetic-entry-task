@@ -11,12 +11,12 @@ Before the login and the todo endpoints are built, a minimal login with `json_lo
 
 ## Short answer
 
-| Question                               | Result                                                                                                                                                              |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Session start, ID renewal, logout   | Works as the ADRs assume. One side effect of our CSRF check, found and fixed (see [Logout and the CSRF strategy](#logout-and-the-csrf-strategy)).                   |
-| 2. Throttling, 429                     | Works. The 6th failed attempt in a minute gets 429 from our failure handler. No `Retry-After` header yet.                                                           |
-| 3. CSRF                                | Symfony's check works, but **not with `#[IsCsrfTokenValid]` as ADR-028 says**: one request listener runs it for every state-changing API request. Needs a decision. |
-| 4. `SameSite=Strict` through the proxy | Works in Chromium: the cookie is sent with every request from the app, and a request from another origin is refused.                                                |
+| Question                               | Result                                                                                                                                                                            |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Session start, ID renewal, logout   | Works as the ADRs assume. One side effect of our CSRF check, found and fixed (see [Logout and the CSRF strategy](#logout-and-the-csrf-strategy)).                                 |
+| 2. Throttling, 429                     | Works. The 6th failed attempt in a minute gets 429 from our failure handler. No `Retry-After` header yet.                                                                         |
+| 3. CSRF                                | Symfony's check works, but **not with `#[IsCsrfTokenValid]` as ADR-028 said**: one request listener runs it for every state-changing API request. ADR-028 is changed accordingly. |
+| 4. `SameSite=Strict` through the proxy | Works in Chromium: the cookie is sent with every request from the app, and a request from another origin is refused.                                                              |
 
 ## Setup
 
@@ -147,7 +147,7 @@ GET /api/me origin=undefined sec-fetch-site=same-origin cookie=no
 - **ADR-019, ADR-030:** confirmed as decided. `json_login` starts the session, the ID is renewed, logout ends the session on the server, and throttling applies to `json_login`.
 - **ADR-031:** a throttled login is a 429 through our failure handler. The handler should add `Retry-After`.
 - **ADR-018:** the cookie flags work through the proxy. The frontend must call the API through the proxy (same origin), not on nginx's port: a same-site request on another port is refused by the CSRF check.
-- **ADR-028: a change to decide.** The layers stay (Symfony's stateless check, `SameSite=Strict`, our refusal of `Origin: null`), but the check runs in one `kernel.request` listener for every state-changing `/api/` request instead of `#[IsCsrfTokenValid]` on each controller:
+- **ADR-028: changed, and decided.** The layers stay (Symfony's stateless check, `SameSite=Strict`, our refusal of `Origin: null`), but the check runs in one `kernel.request` listener for every state-changing `/api/` request instead of `#[IsCsrfTokenValid]` on each controller:
   - the attribute runs too late to protect the login, and it requires a token value in the request, which the frontend would have to send for nothing;
   - one listener cannot be forgotten on a new endpoint.
 
