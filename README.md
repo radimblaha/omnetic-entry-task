@@ -29,6 +29,11 @@ Requirements: Docker with Compose, and Node.js `^20.19.0 || >=22.0.0`.
 
    It runs on `http://localhost:5173` and sends `/api` requests to the backend through the Vite dev server.
 
+Notes:
+
+- **The backend runs in Symfony's `dev` environment, with debug on.** Error responses then carry the exception message in `detail`, which can include SQL errors and other internals. It is meant for local development only.
+- **On a Linux host, `composer install` runs as root inside the container.** `backend/vendor/` and the PHP tools' cache files then belong to root on the host, and `backend/var/` to the container's `www-data` user (UID 33). Removing them from the host needs `sudo`, or running the removal inside the container (`docker compose exec php rm -rf vendor`). Not checked with Docker Desktop on macOS or Windows, which shares files with the container differently.
+
 ## OpenAPI schema
 
 Generated from the code by NelmioApiDocBundle (ADR-011), served by the running backend:
@@ -39,7 +44,7 @@ Generated from the code by NelmioApiDocBundle (ADR-011), served by the running b
 ## Checks
 
 - Frontend: `npm run lint && npm run format:check && npm run typecheck && npm test`
-- Backend, with the stack running: `docker compose exec php composer check` (PHP CS Fixer, PHPStan, PHPUnit)
+- Backend, with the stack running: `docker compose exec php composer check` (PHP CS Fixer, PHPStan, PHPUnit). The tests run against their own database, `zentask_test`, which the command creates and migrates first.
 
 ## Documentation
 

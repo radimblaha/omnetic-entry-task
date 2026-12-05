@@ -53,6 +53,11 @@ final class ProblemDetailsListener
 
         $headers['Content-Type'] = 'application/problem+json';
 
-        $event->setResponse(new JsonResponse($problem, $status, $headers));
+        $response = new JsonResponse(null, $status, $headers);
+        // A message with invalid UTF-8 (debug mode only) would otherwise make the
+        // encoding throw, and the error would not come back as a problem.
+        $response->setEncodingOptions($response->getEncodingOptions() | \JSON_INVALID_UTF8_SUBSTITUTE);
+        $response->setData($problem);
+        $event->setResponse($response);
     }
 }
