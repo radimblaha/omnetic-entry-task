@@ -194,6 +194,12 @@ So ADR-027's assumption that React Hook Form "works with the React Compiler" hol
 3. **Use React Hook Form 8 beta**, which claims compiler support. It is a beta, and it removes `watch(callback)`.
 4. **Drop React Hook Form** for own form code with Zod only, the alternative ADR-027 considered.
 
+## The decision
+
+The owner chose option 2: every component that calls `useForm` starts with `"use no memo"`, with a comment saying why. The reasons and the options weighed are in [ADR-027](../decisions.md#adr-027-form-validation-with-zod-and-react-hook-form).
+
+The permanent test was changed to match: its form carries the directive and the comment, and resets itself once after mounting, the pattern that broke when compiled. Its first test now checks that the form is left out of the compiler and that `TextField` and `PasswordField` are compiled. All four tests pass; with the directive removed, all four fail. The tables above describe the test as it was during the check, compiled and without the reset.
+
 ## Limits
 
 - Chromium only; Firefox and Safari were not run. The compiler's output is the same JavaScript for every browser, so the result is not expected to differ (our reasoning, untested).

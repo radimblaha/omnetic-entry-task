@@ -1,12 +1,15 @@
-// React Hook Form, Zod and our field components under the React Compiler (ADR-027).
+// React Hook Form, Zod and our field components, set up as the app's forms are (ADR-027).
 //
-// Jest transforms this file with `babel.config.js`, which runs `babel-plugin-react-compiler`, so
-// the form below is compiled as the app's forms will be. The first test checks that it really is.
+// Jest transforms this file with `babel.config.js`, which runs `babel-plugin-react-compiler`.
+// The form opts out of the compiler with "use no memo", as every component that calls `useForm`
+// does, and resets itself once after mounting: compiled, that reset made the form ignore the
+// user's input. The first test checks that the form is opted out and its fields are compiled.
 // Every other check waits for a change after the first render: output the compiler wrongly
 // reused from an earlier render would leave the old text on screen and fail it.
 // Background and results: docs/analysis/06-forms-with-the-react-compiler.md.
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {zodResolver} from '@hookform/resolvers/zod';
+import {useEffect} from 'react';
 import {useForm} from 'react-hook-form';
 import {z} from 'zod';
 import '../i18n/i18n';
@@ -25,15 +28,30 @@ type Values = z.infer<typeof schema>;
 type SubmitResult = {usernameError?: string};
 
 function SignUpForm({submit}: {submit: (values: Values) => Promise<SubmitResult>}) {
+  // "use no memo" keeps the React Compiler out of this component (ADR-027). React Hook Form 7
+  // does not support the compiler: compiled, `register` runs on the first render only, so after
+  // `reset()` the form silently ignores what the user types, and `watch()` can show stale values
+  // (docs/analysis/06-forms-with-the-react-compiler.md). Neither the build nor the lint catches
+  // it. The fields this component renders stay compiled.
+  // TODO: remove once a React Hook Form version that supports the compiler (8.0) is adopted.
+  'use no memo';
+
   const {
     register,
     handleSubmit,
     setError,
+    reset,
     formState: {errors, isDirty, isSubmitting},
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {username: '', password: ''},
   });
+
+  // The pattern that broke the compiled form: a reset after mounting, as a form that loads its
+  // values would do.
+  useEffect(() => {
+    reset({username: '', password: ''});
+  }, [reset]);
 
   return (
     <form
@@ -78,12 +96,15 @@ function type(input: HTMLElement, value: string) {
   fireEvent.change(input, {target: {value}});
 }
 
-test('the form under test is compiled by the React Compiler', () => {
+test('the form is left out of the React Compiler, and its fields are compiled', () => {
   // A compiled component starts with `const $ = _c(n)` from `react/compiler-runtime`; Babel's
   // CommonJS transform turns the call into `(0, _compilerRuntime.c)(n)`. If the compiler were
-  // off in Jest, or silently skipped this component (it does for code it cannot compile), the
-  // other tests would prove nothing about it.
-  expect(SignUpForm.toString()).toMatch(/_compilerRuntime\.c\)\(\d+\)/);
+  // off in Jest, the fields would not have it, and the tests below would not show that the
+  // directive is what keeps the form working.
+  const compiled = /_compilerRuntime\.c\)\(\d+\)/;
+  expect(SignUpForm.toString()).not.toMatch(compiled);
+  expect(TextField.toString()).toMatch(compiled);
+  expect(PasswordField.toString()).toMatch(compiled);
 });
 
 test('validates on submit, not while typing, then again on every change', async () => {
