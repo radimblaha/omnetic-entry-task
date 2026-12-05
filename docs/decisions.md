@@ -10,7 +10,9 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 
 ## Open decisions
 
-None at the moment. A new open question gets a row here with the columns Area, Topic, Options and Notes / next step.
+| Area     | Topic                               | Options                                                                                                                                                   | Notes / next step                                                                                                                                                                                                    |
+| -------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Security | Where the CSRF check runs (ADR-028) | One `kernel.request` listener for every state-changing `/api/` request (proposed, already in the code); `#[IsCsrfTokenValid]` per controller (as decided) | The attribute cannot protect `json_login`, which authenticates before any controller, and it requires a token value the frontend would send for nothing. See [analysis 05](./analysis/05-login-session-and-csrf.md). |
 
 ## Decided
 
@@ -224,7 +226,7 @@ None at the moment. A new open question gets a row here with the columns Area, T
   - A "remember me" checkbox: the prototype has none, and a 30-day session makes it unnecessary.
 - **Consequences:**
   - A stolen session cookie works until the 30 days are over or the user logs out; logout invalidates the session on the server.
-  - The frontend and the API must be on the same site. The port does not count, the scheme does ([MDN, Site](https://developer.mozilla.org/en-US/docs/Glossary/Site)), so `http://localhost:5173` and `http://localhost:8000` should be the same site; MDN does not mention `localhost`, so this is checked during implementation.
+  - The frontend and the API must be on the same site. The port does not count, the scheme does ([MDN, Site](https://developer.mozilla.org/en-US/docs/Glossary/Site)), so `http://localhost:5173` and `http://localhost:8000` should be the same site; MDN does not mention `localhost`. **Checked** ([analysis 05](./analysis/05-login-session-and-csrf.md)): the question does not arise, because the CSRF check (ADR-028) requires the same origin, so the frontend calls the API through the Vite proxy. There, in Chromium, the cookie is `HttpOnly`, `SameSite=Strict`, lasts 30 days and is sent with every request from the app.
   - `SameSite` does not replace CSRF protection: OWASP calls it "a defense-in-depth control" that "does not replace a proper CSRF defense in most deployments". CSRF stays an open decision.
   - Sessions are stored in PostgreSQL (ADR-020).
 
@@ -233,7 +235,7 @@ None at the moment. A new open question gets a row here with the columns Area, T
 - **Context:** The prototype logs the user in right after registration. Registration collects only a username and a password, so there is no email to verify. The [OWASP Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) says "an application must respond with a generic error message regardless of whether" the user ID or password was incorrect or the account does not exist. Neither NIST SP 800-63B nor the OWASP cheat sheets we read say whether a user should be logged in after registration.
 - **Decision:**
   - After a successful registration the user is logged in, as in the prototype, with Symfony's `Security::login()` ([security.rst](https://github.com/symfony/symfony-docs/blob/7.4/security.rst)).
-  - The session ID is renewed on login and on registration. OWASP requires renewing it "after any privilege level change" (Session Management Cheat Sheet). The Symfony docs we read do not say whether this happens by default, so a test checks it.
+  - The session ID is renewed on login and on registration. OWASP requires renewing it "after any privilege level change" (Session Management Cheat Sheet). **Checked** ([analysis 05](./analysis/05-login-session-and-csrf.md)): Symfony renews it by default (`session_fixation_strategy: migrate`), on login with no session, with a planted ID and as another user, and deletes the old session; only a repeated login of the same user keeps the ID. `AuthTest` checks it.
   - A failed login shows one generic message above the form, whether the username or the password was wrong.
   - Registration says when a username is taken; without email verification this cannot be avoided. Attempt limits are therefore the protection against probing which usernames exist:
     - login: Symfony's `login_throttling` on the firewall (5 attempts per minute by default; a custom limiter can count per IP and per username and IP, per security.rst),
@@ -350,11 +352,13 @@ None at the moment. A new open question gets a row here with the columns Area, T
   - The double-submit cookie and header (`check_header`) is not used.
 - **Why:** It is the framework's own mechanism, needs no token handling in the frontend and works without the session. The double-submit token is described in the docs as optional "defense-in-depth" that requires JavaScript; with the three layers above it would add code on both sides for little gain (our assessment).
 - **Versions** (from the [7.4 docs source](https://github.com/symfony/symfony-docs/blob/7.4/security/csrf.rst)): stateless CSRF since Symfony 7.2, `#[IsCsrfTokenValid]` since 7.1, its `methods` option since 7.3, and `tokenSource` (reading the token from a header) since 7.4.
-- **To resolve during implementation** (the docs do not say):
-  - Whether Symfony's check already rejects a request with neither header or with `Origin: null`. If not, we add our own check.
-  - Whether a request must still carry a token value when its `Origin` matches, and if so what the frontend sends (with `tokenSource` it can come in a header).
-  - The origin Symfony considers its own. The frontend runs on `http://localhost:5173` and the API behind nginx on another port, so their origins differ. A likely solution is to serve the API through the Vite dev server's proxy, so the browser sees one origin; the docs also say a reverse proxy must be configured so that Symfony knows its origin.
-  - How login and logout are protected. The docs say the `authenticate` and `logout` token IDs are "used by default in the Symfony Security component"; login uses `json_login` (ADR-030), which has no CSRF option of its own, so it relies on the `Origin` check and `SameSite=Strict`.
+- **Resolved during implementation** ([analysis 05](./analysis/05-login-session-and-csrf.md)):
+  - Symfony's check refuses a request with neither header, but treats `Origin: null` as missing and falls back to `Referer`, so we refuse `Origin: null` ourselves.
+  - No token value is needed from the frontend: passing the cookie name as the value makes Symfony check the headers only.
+  - Symfony's own origin is the request's scheme, host and port. The frontend calls the API through the Vite dev server's proxy, which keeps the `Host` header, so both see `http://localhost:5173`. Behind a reverse proxy, trusted proxies must be configured.
+  - Login and logout are covered by the same check, which runs before the firewall.
+  - **Open:** the check does not run through `#[IsCsrfTokenValid]` but in one `kernel.request` listener, `SameOriginListener`, for every state-changing `/api/` request. See the open decisions table.
+  - The listener removes the request attribute in which Symfony would store the check's method in the session. We never use double-submit, so it protects nothing, and after logout it turned the emptied session into a new one.
 - **Consequences:**
   - A request without a valid check gets a 403.
   - Requests from `curl`, tests and other non-browser clients must send an `Origin` header themselves. Swagger UI runs in the browser, so it sends one.
@@ -388,12 +392,11 @@ None at the moment. A new open question gets a row here with the columns Area, T
   - On success our controller runs: "This login controller will be called after the authenticator successfully authenticates the user." It returns the logged-in user. The route is in our code, so NelmioApiDocBundle documents it like any other endpoint.
   - Logout uses the firewall's `logout`. Its default is to redirect to a target, so a `LogoutEvent` listener returns a JSON response instead.
 - **Why:** Authentication is the part where own code is most likely to be wrong and least likely to be noticed, so we use the framework's mechanism, which is maintained and used by many applications. The general rule is not to write your own authentication (our reasoning). An own controller would have to handle what the framework does for us, for example answering as fast for an unknown user as for a wrong password, so that response times do not reveal which accounts exist; the [OWASP Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) warns that "the processing time can be significantly different according to the case (success vs failure)". A custom authenticator would give full control over the request and errors, but we do not need it.
-- **To verify during implementation** (the docs we read do not say):
-  - that `json_login` starts the session on the stateful firewall,
-  - that `login_throttling` (ADR-019) applies to `json_login`,
-  - what a throttled login returns: the limit is likely reported as an authentication failure (`TooManyLoginAttemptsAuthenticationException`) and goes through the failure handler, which would make it a 401 (our understanding, not checked). The failure handler must return 429 for it (ADR-031),
-  - that logout invalidates the session on the server,
-  - how the `Origin` check from ADR-028 covers the login request, since `json_login` has no `enable_csrf` option (only `form_login` does); `SameSite=Strict` and the JSON-only API already protect it.
+- **Verified** ([analysis 05](./analysis/05-login-session-and-csrf.md)):
+  - `json_login` starts the session on the stateful firewall and renews its ID (ADR-019).
+  - `login_throttling` applies to `json_login`. A throttled login is reported as `TooManyLoginAttemptsAuthenticationException` and goes through the failure handler, which answers it with 429 (ADR-031). The handler does not yet send `Retry-After`.
+  - Logout deletes the session on the server and the cookie in the browser.
+  - The login is protected by the `Origin` check (ADR-028), which runs before the firewall.
 - **Considered and rejected:**
   - A custom authenticator: more own code in the security path for no need we have now. It stays the fallback if `json_login` turns out hard to adapt.
   - An own controller with `Security::login()`: the password check, the timing and the attempt limits would all be ours.

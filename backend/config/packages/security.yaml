@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=../schema.json
+security:
+    # The sodium hasher, Argon2id, with Symfony's default parameters (ADR-029).
+    password_hashers:
+        App\Entity\User:
+            algorithm: sodium
+
+    providers:
+        users:
+            entity:
+                class: App\Entity\User
+                property: username
+
+    firewalls:
+        dev:
+            # Ensure dev tools and static assets are always allowed
+            pattern: ^/(_profiler(/|$)|(_wdt|assets|build)/)
+            security: false
+        main:
+            lazy: true
+            provider: users
+            user_checker_on_refresh: true
+
+            # Login with JSON (ADR-030). On success the login controller returns the user.
+            json_login:
+                check_path: api_login
+                failure_handler: App\Security\LoginFailureHandler
+
+            # Attempt limits for login (ADR-019); a throttled login is answered with 429.
+            login_throttling:
+                max_attempts: 5
+                interval: '1 minute'
+
+            # Logout ends the session on the server; LogoutListener answers with 204.
+            logout:
+                path: api_logout
+
+when@test:
+    security:
+        # The lowest parameters, so that tests stay fast (ADR-029).
+        password_hashers:
+            App\Entity\User:
+                algorithm: sodium
+                time_cost: 3
+                memory_cost: 10

@@ -7,6 +7,12 @@ framework:
     session:
         isolate_attributes: true
         handler_id: Symfony\Component\HttpFoundation\Session\Storage\Handler\PdoSessionHandler
+        # A login lasts 30 days (ADR-018). The cookie and the stored session must both live that
+        # long: PHP's defaults end the cookie with the browser and delete a session after 24
+        # minutes without a write. HttpOnly is Symfony's default, and Secure is set over HTTPS.
+        cookie_lifetime: 2592000
+        gc_maxlifetime: 2592000
+        cookie_samesite: strict
 
     #esi: true
     #fragments: true

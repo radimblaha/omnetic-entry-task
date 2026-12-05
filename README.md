@@ -53,6 +53,7 @@ Generated from the code by NelmioApiDocBundle (ADR-011), served by the running b
 - [docs/analysis/02-implementation-recommendations.md](./docs/analysis/02-implementation-recommendations.md): recommendations for the implementation
 - [docs/analysis/03-key-generation-under-concurrency.md](./docs/analysis/03-key-generation-under-concurrency.md): how todo keys stay unique when requests run in parallel, with the test behind the database choice
 - [docs/analysis/04-router-comparison.md](./docs/analysis/04-router-comparison.md): TanStack Router and React Router compared on the scaffold, with measurements
+- [docs/analysis/05-login-session-and-csrf.md](./docs/analysis/05-login-session-and-csrf.md): login, session renewal, attempt limits and the CSRF check, tested on the running stack and in the browser
 - [docs/decisions.md](./docs/decisions.md): decision log (ADR) and the tracker of open decisions
 - [docs/plan.md](./docs/plan.md): implementation plan, in phases
 - [prototype/index.html](./prototype/index.html): the clickable prototype (the design to match)
