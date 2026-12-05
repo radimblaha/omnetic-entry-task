@@ -1,32 +1,18 @@
-import {render, screen} from '@testing-library/react';
-import {QueryClient} from '@tanstack/react-query';
-import {RouterProvider, createMemoryHistory} from '@tanstack/react-router';
-import './i18n/i18n';
-import {createAppRouter} from './router';
+import {screen} from '@testing-library/react';
+import {renderApp} from './test/render';
 
-function renderAt(path: string) {
-  const router = createAppRouter(
-    {queryClient: new QueryClient()},
-    createMemoryHistory({initialEntries: [path]})
-  );
-  render(<RouterProvider router={router} />);
-}
-
+// The headings and the todos come from the static fixtures until the pages use the API.
 test.each([
-  ['/login', 'Log in'],
-  ['/register', 'Register'],
-  ['/', 'Tasks'],
-  ['/new', 'New task'],
-  ['/todos/ZEN00001', 'Task ZEN00001'],
-  ['/todos/ZEN00001/edit', 'Edit task ZEN00001'],
-  ['/no-such-page', 'Page not found'],
-])('%s shows the page "%s"', async (path, heading) => {
-  renderAt(path);
+  ['/login', 'It’s good to have you back!', 'Log in - Zentask'],
+  ['/register', 'Create your account!', 'Register - Zentask'],
+  ['/', 'Hello anette.black!', 'Tasks - Zentask'],
+  ['/new', 'New task', 'New task - Zentask'],
+  ['/todos/ZEN00001', 'Meeting with the contributors', 'Task ZEN00001 - Zentask'],
+  ['/todos/ZEN00001/edit', 'Meeting with the contributors', 'Edit task ZEN00001 - Zentask'],
+  ['/todos/ZEN99999', 'Page not found', 'Page not found - Zentask'],
+  ['/no-such-page', 'Page not found', 'Page not found - Zentask'],
+])('%s shows "%s" titled "%s"', async (path, heading, title) => {
+  renderApp(path);
   expect(await screen.findByRole('heading', {level: 1})).toHaveTextContent(heading);
-});
-
-test('a page sets the document title', async () => {
-  renderAt('/login');
-  await screen.findByRole('heading', {level: 1});
-  expect(document.title).toBe('Log in - Zentask');
+  expect(document.title).toBe(title);
 });
