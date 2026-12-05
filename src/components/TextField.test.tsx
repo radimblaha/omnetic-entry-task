@@ -27,6 +27,25 @@ describe('TextField', () => {
     expect(input).not.toHaveAttribute('required');
   });
 
+  test('keeps a given description, after the error', () => {
+    render(
+      <>
+        <TextField label="Username" error="The field is mandatory" aria-describedby="rules" />
+        <p id="rules">Letters and digits.</p>
+      </>
+    );
+
+    expect(screen.getByLabelText('Username')).toHaveAccessibleDescription(
+      'The field is mandatory Letters and digits.'
+    );
+  });
+
+  test('keeps a given aria-invalid when it has no error of its own', () => {
+    render(<TextField label="Username" aria-invalid="true" />);
+
+    expect(screen.getByLabelText('Username')).toHaveAttribute('aria-invalid', 'true');
+  });
+
   test('keeps a given id', () => {
     render(<TextField id="username" label="Username" />);
 

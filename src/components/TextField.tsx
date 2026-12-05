@@ -13,7 +13,7 @@ export function TextField({label, error, required, id, ...props}: TextFieldProps
         {...props}
         id={inputId}
         className={controlClass}
-        {...fieldControlProps(errorId, error, required)}
+        {...fieldControlProps(errorId, error, required, props)}
       />
     </Field>
   );

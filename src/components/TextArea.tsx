@@ -15,7 +15,7 @@ export function TextArea({label, error, required, id, ...props}: TextAreaProps) 
         id={inputId}
         // `.inp textarea`: at least 96px high, resizable only vertically.
         className={cx(controlClass, 'min-h-24 resize-y')}
-        {...fieldControlProps(errorId, error, required)}
+        {...fieldControlProps(errorId, error, required, props)}
       />
     </Field>
   );
