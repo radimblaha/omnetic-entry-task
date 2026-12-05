@@ -1,4 +1,4 @@
-import {createContext, use, useState, type ReactNode} from 'react';
+import {createContext, use, useRef, useState, type ReactNode} from 'react';
 import {useTranslation} from 'react-i18next';
 import {Toast} from 'radix-ui';
 import {cx, focusRing} from './styles';
@@ -14,16 +14,19 @@ type ToastApi = {showError: (message: string) => void};
 
 const ToastContext = createContext<ToastApi | null>(null);
 
-let nextId = 0;
-
 /** Renders the toasts; put it once around the app. */
 export function ToastProvider({children}: {children: ReactNode}) {
   const {t} = useTranslation();
   const [toasts, setToasts] = useState<{id: number; message: string}[]>([]);
+  // In a ref, not a module-level variable: the React Compiler treats module-level variables as
+  // constant and would read the counter inside the updater below, which may run only after
+  // further calls have moved it on, so toasts shown together would share an ID.
+  const lastId = useRef(0);
 
   const showError = (message: string) => {
-    nextId += 1;
-    setToasts((current) => [...current, {id: nextId, message}]);
+    lastId.current += 1;
+    const id = lastId.current;
+    setToasts((current) => [...current, {id, message}]);
   };
   const remove = (id: number) => setToasts((current) => current.filter((toast) => toast.id !== id));
 
