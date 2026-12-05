@@ -36,6 +36,14 @@ export function TodoItem({todo, onToggle, onDelete}: TodoItemProps) {
     if (!event.currentTarget.contains(target) || target.closest('a, button, input')) {
       return;
     }
+    // A click with a modifier key would open a new tab or window on a link, which the row cannot
+    // do; the title link can. And a click that ends a text selection is for copying the text.
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    if (window.getSelection()?.toString()) {
+      return;
+    }
     navigate({to: '/todos/$key', params: {key: todo.key}});
   };
 

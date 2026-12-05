@@ -19,6 +19,26 @@ test('a click on the row opens the detail', async () => {
   await waitFor(() => expect(router.state.location.pathname).toBe('/todos/ZEN00002'));
 });
 
+test.each(['ctrlKey', 'metaKey', 'shiftKey', 'altKey'])(
+  'a click on the row with %s does not open the detail',
+  async (modifier) => {
+    const router = renderApp('/');
+
+    fireEvent.click(await screen.findByText(/Vestibulum pulvinar fermentum/), {[modifier]: true});
+    expect(router.state.location.pathname).toBe('/');
+  }
+);
+
+test('a click that ends a text selection does not open the detail', async () => {
+  const router = renderApp('/');
+  const description = await screen.findByText(/Vestibulum pulvinar fermentum/);
+
+  window.getSelection()?.selectAllChildren(description);
+  fireEvent.click(description);
+  expect(router.state.location.pathname).toBe('/');
+  window.getSelection()?.removeAllRanges();
+});
+
 test('Edit in the quick actions opens the edit page, not the detail', async () => {
   const router = renderApp('/');
 
