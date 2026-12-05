@@ -1,4 +1,4 @@
-import {useId, type ReactNode} from 'react';
+import {useId, type AriaAttributes, type ReactNode} from 'react';
 import {cx} from './styles';
 
 /** The props every field takes on top of its native element's. */
@@ -27,18 +27,24 @@ export function useFieldIds(id?: string) {
 
 type FieldIds = ReturnType<typeof useFieldIds>;
 
+type ControlAria = Pick<AriaAttributes, 'aria-required' | 'aria-invalid' | 'aria-describedby'>;
+
 /**
  * The accessibility attributes of a field's control: required, invalid, and its error and hint
- * as its description, the error first.
+ * as its description, the error first. They are merged with the ones the caller gave (`given`),
+ * which would otherwise be lost, as the field spreads these after its other props.
  */
 export function fieldControlProps(
   {errorId, hintId}: FieldIds,
-  {error, hint, required}: Omit<FieldOwnProps, 'label'>
+  {error, hint, required}: Omit<FieldOwnProps, 'label'>,
+  given: ControlAria = {}
 ) {
-  const describedBy = [error && errorId, hint && hintId].filter(Boolean).join(' ');
+  const describedBy = [error && errorId, hint && hintId, given['aria-describedby']]
+    .filter(Boolean)
+    .join(' ');
   return {
-    'aria-required': required || undefined,
-    'aria-invalid': error ? true : undefined,
+    'aria-required': required || given['aria-required'],
+    'aria-invalid': error ? true : given['aria-invalid'],
     'aria-describedby': describedBy || undefined,
   };
 }

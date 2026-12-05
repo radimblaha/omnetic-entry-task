@@ -22,7 +22,7 @@ export function PasswordField({label, error, hint, required, id, ...props}: Pass
         id={ids.inputId}
         type={visible ? 'text' : 'password'}
         className={controlClass}
-        {...fieldControlProps(ids, {error, hint, required})}
+        {...fieldControlProps(ids, {error, hint, required}, props)}
       />
       <button
         type="button"
