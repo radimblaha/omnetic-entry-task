@@ -49,6 +49,39 @@ test('closes the toast on its own after a while', () => {
   }
 });
 
+function ThreeFailures() {
+  const {showError} = useToast();
+  // All three land in the same batch of state updates. React may compute the first one at once,
+  // so it takes three to show that the others get their own IDs too.
+  return (
+    <button
+      onClick={() => {
+        showError('The task could not be saved.');
+        showError('The list could not be loaded.');
+        showError('The task could not be deleted.');
+      }}
+    >
+      Save all
+    </button>
+  );
+}
+
+test('closing one toast leaves the others, also when they were shown together', () => {
+  render(
+    <ToastProvider>
+      <ThreeFailures />
+    </ToastProvider>
+  );
+  fireEvent.click(screen.getByRole('button', {name: 'Save all'}));
+  expect(screen.getAllByRole('listitem')).toHaveLength(3);
+
+  fireEvent.click(screen.getAllByRole('button', {name: 'Close'})[1]);
+  const left = screen.getAllByRole('listitem');
+  expect(left).toHaveLength(2);
+  expect(left[0]).toHaveTextContent('The task could not be saved.');
+  expect(left[1]).toHaveTextContent('The task could not be deleted.');
+});
+
 test('useToast() outside the provider says what is missing', () => {
   jest.spyOn(console, 'error').mockImplementation(() => {});
   expect(() => render(<FailingAction />)).toThrow('<ToastProvider>');
