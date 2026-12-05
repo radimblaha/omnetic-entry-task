@@ -2,7 +2,16 @@
 // of colors and typography (ADR-004). Loaded from `src/index.css` with `@config`.
 // Not typed with Tailwind's `Config`: the package ships its types only through `exports`, which
 // the scaffold's `moduleResolution: node` cannot resolve.
-import {colors, fontFamily, fontSizes, fontWeights, monoFontFamily, radii, shadows} from './tokens';
+import {
+  colors,
+  fontFamily,
+  fontSizes,
+  fontWeights,
+  gradients,
+  monoFontFamily,
+  radii,
+  shadows,
+} from './tokens';
 
 export default {
   theme: {
@@ -14,6 +23,8 @@ export default {
       'heading-3': fontSizes.heading[3],
       base: fontSizes.text.base,
       small: fontSizes.text.small,
+      caption: fontSizes.text.caption,
+      tiny: fontSizes.text.tiny,
     },
     fontWeight: {
       'heading-1': `${fontWeights.heading[1]}`,
@@ -26,8 +37,9 @@ export default {
       sans: fontFamily,
       mono: monoFontFamily,
     },
-    // Radii and shadows extend the defaults (`rounded-full`, `rounded-lg`, ...).
+    // Radii, shadows and gradients extend the defaults (`rounded-full`, `rounded-lg`, ...).
     extend: {
+      backgroundImage: gradients,
       borderRadius: radii,
       boxShadow: shadows,
     },

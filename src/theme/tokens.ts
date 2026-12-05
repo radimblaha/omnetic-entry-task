@@ -34,7 +34,9 @@ export const monoFontFamily = 'ui-monospace, SFMono-Regular, Menlo, Consolas, mo
 
 export const fontSizes = {
   heading: {1: '28px', 2: '24px', 3: '20px'},
-  text: {base: '16px', small: '14px'},
+  // `caption` and `tiny` are from the prototype's CSS: `label`, `.hint` and `.desc` use 12px,
+  // `.avatar` and `.key` use 11px.
+  text: {base: '16px', small: '14px', caption: '12px', tiny: '11px'},
 } as const;
 
 export const fontWeights = {
@@ -53,4 +55,9 @@ export const radii = {
 export const shadows = {
   card: '0 1px 2px rgba(0, 17, 65, 0.05)',
   menu: '0 4px 16px rgba(0, 17, 65, 0.18)',
+} as const;
+
+// From the prototype's CSS: `.avatar`.
+export const gradients = {
+  avatar: 'linear-gradient(135deg, #c99a6b, #7a5233)',
 } as const;

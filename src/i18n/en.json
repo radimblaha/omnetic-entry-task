@@ -7,5 +7,10 @@
   "newTodo.title": "New task",
   "todoDetail.title": "Task {{key}}",
   "editTodo.title": "Edit task {{key}}",
-  "notFound.title": "Page not found"
+  "notFound.title": "Page not found",
+  "passwordField.show": "Show password",
+  "passwordField.hide": "Hide password",
+  "toast.label": "Notification",
+  "toast.viewportLabel": "Notifications ({hotkey})",
+  "toast.close": "Close"
 }
