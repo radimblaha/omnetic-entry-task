@@ -1,5 +1,6 @@
 // Design tokens matching the prototype (`prototype/index.html`) (colors, typography).
 // Framework-free: wire them into whatever styling solution you choose.
+// The Tailwind theme is built from them in `tailwind.config.ts`.
 
 export const colors = {
   text: {
@@ -28,6 +29,9 @@ export const colors = {
 export const fontFamily =
   '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 
+// From the prototype's CSS (`--mono`), used for todo keys.
+export const monoFontFamily = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+
 export const fontSizes = {
   heading: {1: '28px', 2: '24px', 3: '20px'},
   text: {base: '16px', small: '14px'},
@@ -40,4 +44,13 @@ export const fontWeights = {
 
 export const radii = {
   button: '100px',
+  // From the prototype's CSS: `.card` and `.inp`.
+  card: '16px',
+  input: '4px',
+} as const;
+
+// From the prototype's CSS: `.card` and `.menu`.
+export const shadows = {
+  card: '0 1px 2px rgba(0, 17, 65, 0.05)',
+  menu: '0 4px 16px rgba(0, 17, 65, 0.18)',
 } as const;

@@ -1,0 +1,17 @@
+@import 'tailwindcss' source('.');
+@config './theme/tailwind.config.mts';
+
+/*
+ * Preflight, Tailwind's base styles, already sets `box-sizing: border-box`, `line-height: 1.5`
+ * and `font: inherit` on form controls, which the scaffold's global styles lacked.
+ */
+@layer base {
+  body {
+    @apply bg-fill-gray text-text-primary;
+  }
+
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
