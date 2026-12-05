@@ -1,0 +1,11 @@
+# The format of todo keys such as ZEN00001 (ADR-013, ADR-014).
+#
+# prefix: 1 to 10 upper-case letters A-Z.
+# digits: 1 to 9. The largest key is 10^digits - 1 (ZEN99999 with 5 digits).
+#
+# Changing the prefix renames the keys of existing todos (ADR-012). Raising the digits is always
+# safe; lowering them below the length of the highest number already given out stops the
+# backend at start, with an error in the `docker compose up` output.
+parameters:
+    todo_key.prefix: ZEN
+    todo_key.digits: 5

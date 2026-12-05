@@ -4,7 +4,7 @@
     "minimum-stability": "stable",
     "prefer-stable": true,
     "require": {
-        "php": ">=8.4",
+        "php": ">=8.5",
         "ext-ctype": "*",
         "ext-iconv": "*",
         "doctrine/doctrine-bundle": "^3.4.2",
@@ -78,7 +78,11 @@
         "cs": "php-cs-fixer fix",
         "cs:check": "php-cs-fixer fix --dry-run --diff",
         "phpstan": "phpstan analyse --memory-limit=1G",
-        "test": "phpunit",
+        "test": [
+            "@php bin/console doctrine:database:create --env=test --if-not-exists --quiet",
+            "@php bin/console doctrine:migrations:migrate --env=test --no-interaction --allow-no-migration --quiet",
+            "phpunit"
+        ],
         "check": [
             "@cs:check",
             "@phpstan",
@@ -99,7 +103,7 @@
         "cs": "Format the PHP code (PHP CS Fixer, @Symfony)",
         "cs:check": "Check the formatting without changing files",
         "phpstan": "Static analysis (PHPStan)",
-        "test": "Run the PHPUnit tests",
+        "test": "Prepare the test database and run the PHPUnit tests",
         "check": "All backend checks: formatting, static analysis, tests"
     }
 }
