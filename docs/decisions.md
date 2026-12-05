@@ -10,9 +10,7 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 
 ## Open decisions
 
-| Area    | Topic                                  | Options                           | Notes / next step                                          |
-| ------- | -------------------------------------- | --------------------------------- | ---------------------------------------------------------- |
-| Backend | Static analysis and code style for PHP | PHPStan, PHP CS Fixer, both, none | Decide when the backend skeleton is set up (plan, phase 1) |
+None at the moment. A new open question gets a row here with the columns Area, Topic, Options and Notes / next step.
 
 ## Decided
 
@@ -52,6 +50,8 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 | [ADR-032](#adr-032-data-model)                                                         | Data model                                                              | 2026-12-05 |
 | [ADR-033](#adr-033-symfony-82-on-php-85)                                               | Symfony 8.2 on PHP 8.5                                                  | 2026-12-05 |
 | [ADR-034](#adr-034-typescript-types-for-the-api-written-by-hand)                       | TypeScript types for the API written by hand                            | 2026-12-05 |
+| [ADR-035](#adr-035-ui-texts-through-i18next)                                           | UI texts through i18next                                                | 2026-12-05 |
+| [ADR-036](#adr-036-php-cs-fixer-and-phpstan-for-the-backend)                           | PHP CS Fixer and PHPStan for the backend                                | 2026-12-05 |
 
 ---
 
@@ -159,7 +159,10 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 - **Considered:**
   - Keeping the container running after a failed start check, so that the frontend could show the error too: the API would run with a known wrong configuration.
   - Checking on the first request: PHP-FPM keeps no state between requests, so the result would have to be cached and invalidated.
-- **Consequences:** With a wrong setting, the whole API is down until the configuration is fixed, and the frontend can only show that the server is unavailable. The setting lives in YAML parameters (ADR-014).
+- **Consequences:**
+  - With a wrong setting, the whole API is down until the configuration is fixed, and the frontend can only show that the server is unavailable. The setting lives in YAML parameters (ADR-014).
+  - Lowering the digits while the app runs (debug mode rebuilds the container) breaks reading too, not only creating. A user with a todo whose number no longer fits gets a 500 for the list, with the format error in the log, until the setting is fixed or a restart's start check stops the container.
+    - Considered: showing such a number as it is, longer than the format. The key would then not lead back to its todo, because `GET /api/todos/{key}` accepts only the canonical form (ADR-031).
 
 ## ADR-014: Key prefix and digits as YAML parameters
 
@@ -351,7 +354,7 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
   - Whether Symfony's check already rejects a request with neither header or with `Origin: null`. If not, we add our own check.
   - Whether a request must still carry a token value when its `Origin` matches, and if so what the frontend sends (with `tokenSource` it can come in a header).
   - The origin Symfony considers its own. The frontend runs on `http://localhost:5173` and the API behind nginx on another port, so their origins differ. A likely solution is to serve the API through the Vite dev server's proxy, so the browser sees one origin; the docs also say a reverse proxy must be configured so that Symfony knows its origin.
-  - How login and logout are protected. The docs say the `authenticate` and `logout` token IDs are "used by default in the Symfony Security component"; the details depend on the open login-mechanism decision.
+  - How login and logout are protected. The docs say the `authenticate` and `logout` token IDs are "used by default in the Symfony Security component"; login uses `json_login` (ADR-030), which has no CSRF option of its own, so it relies on the `Origin` check and `SameSite=Strict`.
 - **Consequences:**
   - A request without a valid check gets a 403.
   - Requests from `curl`, tests and other non-browser clients must send an `Origin` header themselves. Swagger UI runs in the browser, so it sends one.
@@ -471,7 +474,7 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 - **Consequences:**
   - Every todo query filters by `user_id` and `deleted_at IS NULL`; the unique index on `(user_id, number)` serves the lookup by key. The filter lives in one repository method, so it cannot be forgotten.
   - The concurrency test from the analysis is repeated against the real endpoint.
-  - **To verify during implementation:** that Doctrine stores the `uuid` type in a native PostgreSQL `uuid` column (the Uid docs do not say).
+  - **Verified:** Doctrine stores the `uuid` type in a native PostgreSQL `UUID` column (the first migration, generated by `doctrine:migrations:diff`).
 
 ## ADR-033: Symfony 8.2 on PHP 8.5
 
@@ -499,3 +502,20 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
   - In the owner's experience, the frontend usually needs a little more than the API's shapes: helper types and types for transformed data. Generated types can be a base to extend, but they rarely save much at this size.
 - **Considered:** Generating the types from the OpenAPI schema: they could not drift from the backend. Worth it for a larger API.
 - **Consequences:** The types can drift from the backend. Each phase of the [plan](./plan.md) ends with the frontend working against the real API, which catches a mismatch.
+
+## ADR-035: UI texts through i18next
+
+- **Context:** The scaffold comes with i18next and `react-i18next`, texts in `src/i18n/en.json`. The app has one language. The texts could also be written directly into the components.
+- **Decision:** Keep i18next. Every text the user sees goes through it, from `src/i18n/en.json`; components contain no copy of their own.
+- **Why:** The copy lives in one place, separate from the markup, which makes it easy to review against the prototype and to change. A second language would need no change to the components (our assessment). The scaffold already has it set up.
+- **Consequences:** Every new text is a key in `en.json`. Tests render components with the i18n setup.
+
+## ADR-036: PHP CS Fixer and PHPStan for the backend
+
+- **Context:** The frontend has Prettier, ESLint and TypeScript, and the assignment asks for clean lint, formatting and types there. The backend needs its own checks. This was the last open decision.
+- **Decision:**
+  - **PHP CS Fixer** with the `@Symfony` rule set formats the PHP code.
+  - **PHPStan** checks types and finds errors without running the code. The level is chosen when the backend skeleton is set up, as high as the skeleton passes.
+  - Both run in the PHP container, as Composer scripts, and the README says how. They are part of the checks before every commit, next to the frontend's.
+- **Why:** Each covers one thing: formatting and static analysis, like Prettier and TypeScript on the frontend. `@Symfony` is the style of the framework we use, so generated and hand-written code look the same.
+- **Consequences:** Two development dependencies in `backend/composer.json`. Like the frontend, the project has no CI, so the checks are run by hand.
