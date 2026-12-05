@@ -1,6 +1,6 @@
 // Design tokens matching the prototype (`prototype/index.html`) (colors, typography).
 // Framework-free: wire them into whatever styling solution you choose.
-// The Tailwind theme is built from them in `tailwind.config.ts`.
+// The Tailwind theme is built from them in `tailwind.config.mts`.
 
 export const colors = {
   text: {
