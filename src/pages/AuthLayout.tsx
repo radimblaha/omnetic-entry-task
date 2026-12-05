@@ -1,7 +1,7 @@
 import type {ReactNode} from 'react';
 import {Card} from '../components/Card';
 import {Logo} from '../components/Logo';
-import {cx, focusRing, pageHeading, pageWrap} from '../components/styles';
+import {pageHeading, pageWrap} from '../components/styles';
 import {PageTitle} from './PageTitle';
 
 type AuthLayoutProps = {
@@ -37,9 +37,3 @@ export function AuthLayout({pageTitle, heading, intro, children, footer}: AuthLa
     </div>
   );
 }
-
-/** The link in the footer, as the prototype's `.sub a`. */
-export const authLinkClass = cx(
-  'rounded-sm font-alternative text-fill-brand hover:underline',
-  focusRing
-);

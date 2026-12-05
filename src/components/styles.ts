@@ -13,6 +13,12 @@ export const focusRing =
 /** The page column, as the prototype's `.wrap`: 760px wide at most, centered. */
 export const pageWrap = 'mx-auto max-w-[760px] px-4 pb-12';
 
+/** A link in running text, as the prototype's `.sub a`: brand color, underlined on hover. */
+export const textLink = cx(
+  'rounded-sm font-alternative text-fill-brand hover:underline',
+  focusRing
+);
+
 /** A page's `<h1>`, as the prototype's `h1`; a long word wraps instead of overflowing. */
 export const pageHeading = 'min-w-0 text-heading-3 font-heading-1 wrap-anywhere';
 

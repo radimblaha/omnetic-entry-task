@@ -1,7 +1,7 @@
 import {Link} from '@tanstack/react-router';
 import {useTranslation} from 'react-i18next';
 import {Card} from '../components/Card';
-import {cx, focusRing, pageHeading, pageWrap} from '../components/styles';
+import {cx, pageHeading, pageWrap, textLink} from '../components/styles';
 import {PageTitle} from './PageTitle';
 
 /** An unknown address. The prototype has no such page; it uses the card and the heading. */
@@ -24,13 +24,7 @@ export function NotFoundCard() {
       <PageTitle page={t('notFound.title')} />
       <h1 className={pageHeading}>{t('notFound.title')}</h1>
       <p className="mt-2 text-small text-text-secondary">{t('notFound.text')}</p>
-      <Link
-        to="/"
-        className={cx(
-          'mt-4 inline-block rounded-sm text-small font-alternative text-fill-brand hover:underline',
-          focusRing
-        )}
-      >
+      <Link to="/" className={cx('mt-4 inline-block text-small', textLink)}>
         {t('notFound.back')}
       </Link>
     </Card>

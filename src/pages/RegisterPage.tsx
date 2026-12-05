@@ -4,7 +4,8 @@ import {Button} from '../components/Button';
 import {ForwardIcon} from '../components/icons';
 import {PasswordField} from '../components/PasswordField';
 import {TextField} from '../components/TextField';
-import {AuthLayout, authLinkClass} from './AuthLayout';
+import {textLink} from '../components/styles';
+import {AuthLayout} from './AuthLayout';
 
 export function RegisterPage() {
   const {t} = useTranslation();
@@ -18,7 +19,7 @@ export function RegisterPage() {
       footer={
         <>
           {t('register.haveAccount')}{' '}
-          <Link to="/login" className={authLinkClass}>
+          <Link to="/login" className={textLink}>
             {t('register.loginLink')}
           </Link>
         </>
