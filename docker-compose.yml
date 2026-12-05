@@ -11,7 +11,9 @@ services:
       POSTGRES_USER: zentask
       POSTGRES_PASSWORD: zentask
     healthcheck:
-      test: ['CMD', 'pg_isready', '-U', 'zentask', '-d', 'zentask']
+      # Over TCP: while the image initialises a new database, its temporary server
+      # listens on the Unix socket only, and the PHP container connects over TCP.
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'zentask', '-d', 'zentask']
       interval: 2s
       timeout: 5s
       retries: 30

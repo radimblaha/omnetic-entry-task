@@ -1,5 +1,11 @@
 {
   "app.title": "Zentask",
-  "app.description": "Zentask — full-stack entry task.",
-  "welcome.message": "Welcome to Zentask"
+  "app.pageTitle": "{{page}} - Zentask",
+  "login.title": "Log in",
+  "register.title": "Register",
+  "todoList.title": "Tasks",
+  "newTodo.title": "New task",
+  "todoDetail.title": "Task {{key}}",
+  "editTodo.title": "Edit task {{key}}",
+  "notFound.title": "Page not found"
 }
