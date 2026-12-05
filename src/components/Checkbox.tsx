@@ -1,9 +1,11 @@
 import type {ComponentProps} from 'react';
 import {cx, focusRing} from './styles';
 
-// The circle of the prototype's `.chk` and `.chk.on`.
-const circle = 'size-5 rounded-full border-[1.5px] border-border-gray bg-fill-white';
-const checkedCircle = 'border-fill-brand bg-fill-brand';
+// The circle of the prototype's `.chk` and `.chk.on`. Only one set of colors goes on an element:
+// with both, the order of the rules in the generated CSS decides, not the order of the classes.
+const circle = 'size-5 rounded-full border-[1.5px]';
+const uncheckedColors = 'border-border-gray bg-fill-white';
+const checkedColors = 'border-fill-brand bg-fill-brand';
 
 // The tick of `.chk.on::after`, as an element: not every browser draws pseudo-elements on an
 // `<input>`.
@@ -23,8 +25,10 @@ export function Checkbox({className, ...props}: CheckboxProps) {
       <input
         type="checkbox"
         className={cx(
+          // The `checked:` variants come after the plain colors in the CSS, so they win.
           'peer col-start-1 row-start-1 cursor-pointer appearance-none checked:border-fill-brand checked:bg-fill-brand',
           circle,
+          uncheckedColors,
           focusRing
         )}
         {...props}
@@ -45,7 +49,11 @@ export function CheckMark({checked}: {checked: boolean}) {
   return (
     <span
       aria-hidden="true"
-      className={cx('grid shrink-0 place-items-center', circle, checked && checkedCircle)}
+      className={cx(
+        'grid shrink-0 place-items-center',
+        circle,
+        checked ? checkedColors : uncheckedColors
+      )}
     >
       {checked && <span className={tick} />}
     </span>
