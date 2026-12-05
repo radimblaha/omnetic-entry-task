@@ -334,9 +334,13 @@ None at the moment. A new open question gets a row here with the columns Area, T
   - The backend stays the authority: the frontend checks the same rules only to answer sooner.
 - **Why:** Both are widely used for React forms. React Hook Form works with native inputs, which our components are, and gives the "was the form changed" state the unsaved-changes dialog needs. One schema per form keeps the rules and the types in one place.
 - **Considered:** Own form code with Zod only: no extra dependency, but the error, submit and changed state would be written by hand for every form.
-- **To check during implementation** (not verified: the documentation lookup ran out of quota):
-  - how React Hook Form sets a server error on a field, and that validating on submit is its default,
-  - that it works with the React Compiler, which the scaffold enables.
+- **Verified** ([forms with the React Compiler](./analysis/06-forms-with-the-react-compiler.md)) with React Hook Form 7.92.0, `@hookform/resolvers` 7.0.12 and Zod 4.6.7, in components compiled by the React Compiler, in Jest and in a production build in Chromium ([results](./analysis/06-forms-with-the-react-compiler.md#results)):
+  - Validating on submit is React Hook Form's default (`mode: 'onSubmit'`). After a submit, each change validates the field again (`reValidateMode: 'onChange'`).
+  - A server error is set with `setError('username', {type: 'server', message})`. It shows under the field through the field's `error` prop and is the input's accessible description. Changing the field validates it with the schema again, which clears the server error.
+  - `formState.errors`, `isDirty` and `isSubmitting` stay current when compiled. `isDirty` goes back to false when the values are restored, as the unsaved-changes dialog needs (ADR-026).
+  - [`src/forms/reactHookForm.test.tsx`](../src/forms/reactHookForm.test.tsx) keeps checking this, and that its form is really compiled.
+  - Zod 4.6.7 is past the fix for GHSA-mrhx-c7xc-m3w5 (4.6.6).
+- **Found, not decided yet:** React Hook Form 7 does not claim React Compiler support; its maintainers point to the 8.0 beta. Two patterns break silently when compiled: `reset()` without `keepFieldsRef: true` makes the form ignore the user's input from then on ([why](./analysis/06-forms-with-the-react-compiler.md#why-reset-breaks)), and `watch()` where the compiler does not recognize it shows stale values ([why](./analysis/06-forms-with-the-react-compiler.md#why-the-watch-result-depends-on-the-codes-shape)). Neither is caught by the build or the lint. How to guard against them is open; the options are in the [analysis](./analysis/06-forms-with-the-react-compiler.md#conclusions-and-the-effect-on-adr-027).
 - **Consequences:** Three new dependencies: `react-hook-form`, `@hookform/resolvers` and `zod`. `zod` must be a version without [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) (see [initial analysis, 4.2](./analysis/01-initial-analysis.md)).
 
 ## ADR-028: CSRF protection: Symfony's stateless CSRF, JSON only, `SameSite=Strict`
