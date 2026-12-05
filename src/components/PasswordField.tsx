@@ -10,19 +10,19 @@ type PasswordFieldProps = Omit<ComponentProps<'input'>, 'className' | 'required'
  * A password field with a button that shows or hides the password, as the prototype's
  * password field and its `.eye` button. Our own, not Radix (ADR-017).
  */
-export function PasswordField({label, error, required, id, ...props}: PasswordFieldProps) {
+export function PasswordField({label, error, hint, required, id, ...props}: PasswordFieldProps) {
   const {t} = useTranslation();
-  const {inputId, errorId} = useFieldIds(id);
+  const ids = useFieldIds(id);
   const [visible, setVisible] = useState(false);
 
   return (
-    <Field label={label} error={error} required={required} inputId={inputId} errorId={errorId}>
+    <Field label={label} error={error} hint={hint} required={required} ids={ids}>
       <input
         {...props}
-        id={inputId}
+        id={ids.inputId}
         type={visible ? 'text' : 'password'}
         className={controlClass}
-        {...fieldControlProps(errorId, error, required)}
+        {...fieldControlProps(ids, {error, hint, required})}
       />
       <button
         type="button"

@@ -1,4 +1,5 @@
-import {fireEvent, render, screen} from '@testing-library/react';
+import {useState} from 'react';
+import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {ConfirmDialog} from './ConfirmDialog';
 
 function renderDialog(open = true) {
@@ -52,4 +53,32 @@ test('Escape calls onCancel', () => {
 
   fireEvent.keyDown(screen.getByRole('alertdialog'), {key: 'Escape'});
   expect(onCancel).toHaveBeenCalledTimes(1);
+});
+
+test('gives focus back to the element that had it when the dialog opened', async () => {
+  function OpenedByButton() {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button onClick={() => setOpen(true)}>Delete…</button>
+        <ConfirmDialog
+          open={open}
+          title="Delete the task?"
+          description="The task cannot be restored."
+          confirmLabel="Delete"
+          cancelLabel="Cancel"
+          onConfirm={() => setOpen(false)}
+          onCancel={() => setOpen(false)}
+        />
+      </>
+    );
+  }
+  render(<OpenedByButton />);
+
+  const opener = screen.getByRole('button', {name: 'Delete…'});
+  opener.focus();
+  fireEvent.click(opener);
+  fireEvent.click(await screen.findByRole('button', {name: 'Cancel'}));
+
+  await waitFor(() => expect(opener).toHaveFocus());
 });

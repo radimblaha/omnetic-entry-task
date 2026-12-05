@@ -7,25 +7,39 @@ export type FieldOwnProps = {
   /** The message under the field, as the prototype's "The field is mandatory". */
   error?: string;
   /**
+   * Guidance under the field, such as the username and password rules at registration (ADR-021).
+   * The prototype has none; it uses the label's size in the secondary text color.
+   */
+  hint?: string;
+  /**
    * Shows the red `*` before the label and sets `aria-required`. It does not set the native
    * `required`, so the browser's own validation stays out of the way of the form's (ADR-027).
    */
   required?: boolean;
 };
 
-/** The control's `id` (given or generated) and the `id` of its error message. */
+/** The control's `id` (given or generated) and the `id`s of its error message and its hint. */
 export function useFieldIds(id?: string) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
-  return {inputId, errorId: `${inputId}-error`};
+  return {inputId, errorId: `${inputId}-error`, hintId: `${inputId}-hint`};
 }
 
-/** The accessibility attributes of a field's control: required, invalid and its error. */
-export function fieldControlProps(errorId: string, error?: string, required?: boolean) {
+type FieldIds = ReturnType<typeof useFieldIds>;
+
+/**
+ * The accessibility attributes of a field's control: required, invalid, and its error and hint
+ * as its description, the error first.
+ */
+export function fieldControlProps(
+  {errorId, hintId}: FieldIds,
+  {error, hint, required}: Omit<FieldOwnProps, 'label'>
+) {
+  const describedBy = [error && errorId, hint && hintId].filter(Boolean).join(' ');
   return {
     'aria-required': required || undefined,
     'aria-invalid': error ? true : undefined,
-    'aria-describedby': error ? errorId : undefined,
+    'aria-describedby': describedBy || undefined,
   };
 }
 
@@ -34,20 +48,20 @@ export const controlClass =
   'min-w-0 flex-1 bg-transparent px-3 py-2.5 text-small text-text-primary outline-none';
 
 type FieldProps = FieldOwnProps & {
-  inputId: string;
-  errorId: string;
+  ids: FieldIds;
   children: ReactNode;
 };
 
 /**
  * The frame shared by the text fields: the label, the bordered box around the control and the
  * error under it. Follows the prototype's `.field`, `label`, `.inp`, `.err .inp` and `.hint`.
- * The box takes the brand color while the control has focus, as `.inp:focus-within`.
+ * The box takes the brand color while the control has focus, as `.inp:focus-within`. The hint
+ * stays right under the box, so it does not move when an error appears below it.
  */
-export function Field({label, error, required, inputId, errorId, children}: FieldProps) {
+export function Field({label, error, hint, required, ids, children}: FieldProps) {
   return (
     <div className="mb-4">
-      <label htmlFor={inputId} className="mb-1 block text-caption">
+      <label htmlFor={ids.inputId} className="mb-1 block text-caption">
         {/* Hidden from screen readers, which announce `aria-required` instead. */}
         {required && (
           <span aria-hidden="true" className="text-text-danger">
@@ -64,8 +78,13 @@ export function Field({label, error, required, inputId, errorId, children}: Fiel
       >
         {children}
       </div>
+      {hint && (
+        <p id={ids.hintId} className="mt-1 text-caption text-text-secondary">
+          {hint}
+        </p>
+      )}
       {error && (
-        <p id={errorId} className="mt-1 text-caption text-text-danger">
+        <p id={ids.errorId} className="mt-1 text-caption text-text-danger">
           {error}
         </p>
       )}
