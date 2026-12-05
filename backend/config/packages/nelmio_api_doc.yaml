@@ -1,0 +1,17 @@
+# The OpenAPI schema is generated from the routes and attributes in our code (ADR-011).
+# https://symfony.com/bundles/NelmioApiDocBundle/current/index.html
+nelmio_api_doc:
+    documentation:
+        info:
+            title: Zentask API
+            description: REST API of the Zentask todo app.
+            version: 1.0.0
+    html_config:
+        # Serve Swagger UI from the bundle's own files (public/bundles/, copied by
+        # assets:install) instead of its default, an unpinned CDN.
+        assets_mode: bundle
+    areas:
+        # Document only routes under /api, except the two documentation routes
+        # themselves (/api/doc and /api/doc.json); /api/documents would still count.
+        path_patterns:
+            - ^/api(?!/doc(\.json)?$)

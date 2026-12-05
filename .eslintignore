@@ -50,3 +50,6 @@ Thumbs.db
 *.generated.stories.tsx
 
 prototype
+
+# Backend (PHP): has its own tooling (ADR-036)
+backend

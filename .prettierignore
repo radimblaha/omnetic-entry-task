@@ -47,3 +47,6 @@ Thumbs.db
 .eslintcache
 /.eslintcache
 prototype
+
+# Backend (PHP): has its own tooling (ADR-036)
+backend
