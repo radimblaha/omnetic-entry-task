@@ -10,10 +10,9 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 
 ## Open decisions
 
-| Area     | Topic                                  | Options                                                         | Notes / next step                                          |
-| -------- | -------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------- |
-| Backend  | Static analysis and code style for PHP | PHPStan, PHP CS Fixer, both, none                               | Decide when the backend skeleton is set up (plan, phase 1) |
-| Frontend | TypeScript types for the API           | Written by hand from ADR-031, generated from the OpenAPI schema | Decide before the API client is written (plan, phase 1)    |
+| Area    | Topic                                  | Options                           | Notes / next step                                          |
+| ------- | -------------------------------------- | --------------------------------- | ---------------------------------------------------------- |
+| Backend | Static analysis and code style for PHP | PHPStan, PHP CS Fixer, both, none | Decide when the backend skeleton is set up (plan, phase 1) |
 
 ## Decided
 
@@ -51,7 +50,8 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 | [ADR-030](#adr-030-login-with-symfonys-built-in-json_login)                            | Login with Symfony's built-in `json_login`                              | 2026-12-05 |
 | [ADR-031](#adr-031-rest-api-contract)                                                  | REST API contract                                                       | 2026-12-05 |
 | [ADR-032](#adr-032-data-model)                                                         | Data model                                                              | 2026-12-05 |
-| [ADR-033](#adr-033-symfony-82-on-php-84)                                               | Symfony 8.2 on PHP 8.4                                                  | 2026-12-05 |
+| [ADR-033](#adr-033-symfony-82-on-php-85)                                               | Symfony 8.2 on PHP 8.5                                                  | 2026-12-05 |
+| [ADR-034](#adr-034-typescript-types-for-the-api-written-by-hand)                       | TypeScript types for the API written by hand                            | 2026-12-05 |
 
 ---
 
@@ -372,7 +372,7 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
   - **The hasher rejects passwords that are too long.** [`SodiumPasswordHasher`](https://github.com/symfony/symfony/blob/7.4/src/Symfony/Component/PasswordHasher/Hasher/SodiumPasswordHasher.php) uses Symfony's `CheckPasswordLengthTrait`: hashing a password that is too long throws an exception, and verifying it returns false. The trait's exact limit was not checked; the docs ask custom hashers to reject passwords longer than 4096 characters ([passwords.rst](https://github.com/symfony/symfony-docs/blob/7.4/security/passwords.rst)). Our own limit of 128 is validated before hashing anyway.
 - **Consequences:**
   - Each hash uses at least 64 MiB of memory and takes a moment, which is the point: it makes guessing passwords expensive. With the attempt limits from ADR-019 this is fine for our load (our assessment). In production the parameters would be tuned to the measured load, based on monitoring data.
-  - A stored hash is 96 characters long (passwords.rst).
+  - A stored hash is about 100 characters long. The docs say "The hashed passwords are `96` characters long" (passwords.rst), but with Symfony's default parameters it is 97: `$argon2id$v=19$m=65536,t=4,p=1$` (31 characters), the salt (22), `$` and the hash (43). We measured it with `sodium_crypto_pwhash_str` and those parameters in PHP 8.3; `password_hash()` with `PASSWORD_ARGON2I`, whose prefix is one character shorter, gives 96. The column is `VARCHAR(255)` (ADR-032), as the same docs recommend, so tuning the parameters cannot overflow it.
 
 ## ADR-030: Login with Symfony's built-in `json_login`
 
@@ -388,6 +388,7 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 - **To verify during implementation** (the docs we read do not say):
   - that `json_login` starts the session on the stateful firewall,
   - that `login_throttling` (ADR-019) applies to `json_login`,
+  - what a throttled login returns: the limit is likely reported as an authentication failure (`TooManyLoginAttemptsAuthenticationException`) and goes through the failure handler, which would make it a 401 (our understanding, not checked). The failure handler must return 429 for it (ADR-031),
   - that logout invalidates the session on the server,
   - how the `Origin` check from ADR-028 covers the login request, since `json_login` has no `enable_csrf` option (only `form_login` does); `SameSite=Strict` and the JSON-only API already protect it.
 - **Considered and rejected:**
@@ -406,70 +407,95 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 - **Decision:**
   - **Endpoints**, all under `/api`, all JSON:
 
-    | Method and path           | Body                                     | Success                   | Notable errors                                         |
-    | ------------------------- | ---------------------------------------- | ------------------------- | ------------------------------------------------------ |
-    | `POST /api/register`      | `{username, password}`                   | 201, the user, logged in  | 422 field errors (incl. username taken), 429           |
-    | `POST /api/login`         | `{username, password}`                   | 200, the user             | 401 generic (ADR-019), 429                             |
-    | `POST /api/logout`        | none                                     | 204                       |                                                        |
-    | `GET /api/me`             |                                          | 200, the user             | 401                                                    |
-    | `GET /api/todos`          |                                          | 200, array of todos       | 401                                                    |
-    | `POST /api/todos`         | `{title, description?}`                  | 201, the todo, `Location` | 401, 422 field errors, 409 key limit reached (ADR-013) |
-    | `GET /api/todos/{key}`    |                                          | 200, the todo             | 401, 404                                               |
-    | `PATCH /api/todos/{key}`  | any of `{title, description, completed}` | 200, the todo             | 401, 404, 422 field errors                             |
-    | `DELETE /api/todos/{key}` |                                          | 204                       | 401, 404                                               |
+    | Method and path           | Body                                     | Success                   | Notable errors                                      |
+    | ------------------------- | ---------------------------------------- | ------------------------- | --------------------------------------------------- |
+    | `POST /api/register`      | `{username, password}`                   | 201, the user, logged in  | 400, 422 field errors (incl. username taken), 429   |
+    | `POST /api/login`         | `{username, password}`                   | 200, the user             | 400, 401 generic (ADR-019), 429                     |
+    | `POST /api/logout`        | none                                     | 204                       |                                                     |
+    | `GET /api/me`             |                                          | 200, the user             | 401                                                 |
+    | `GET /api/todos`          |                                          | 200, array of todos       | 401                                                 |
+    | `POST /api/todos`         | `{title, description?}`                  | 201, the todo, `Location` | 400, 401, 422 field errors, 409 key limit (ADR-013) |
+    | `GET /api/todos/{key}`    |                                          | 200, the todo             | 401, 404                                            |
+    | `PATCH /api/todos/{key}`  | any of `{title, description, completed}` | 200, the todo             | 400, 401, 404, 422 field errors                     |
+    | `DELETE /api/todos/{key}` |                                          | 204                       | 401, 404                                            |
 
   - **The user** is `{username}`. **A todo** is `{key, title, description, completed, completedAt, createdAt}`: `description` is `null` when empty, `completedAt` is `null` while the todo is not completed, and times are ISO 8601 in UTC. The todo does not contain the username or any internal ID.
-  - **The todo key is the identifier in the URL** (`/api/todos/ZEN00006`). It is unique only per user, so the backend always looks it up together with the logged-in user. Another user's todo, a deleted todo (ADR-024) and a key in the wrong format all return the same 404.
-  - **`PATCH` changes only the fields it sends**, the way JSON Merge Patch does: "Null values in the merge patch are given special meaning to indicate the removal of existing values in the target" ([RFC 7396](https://www.rfc-editor.org/rfc/rfc7396.html)). `description: null` clears the description; `title: null` is a 422, because the title is required. `completed: true` sets `completedAt` to now, unless the todo is already completed; `completed: false` clears it. Other fields (`key`, `createdAt`, `completedAt`) are rejected, so a client cannot set them.
-  - **`GET /api/todos` returns all of the user's todos** that are not deleted, without pagination: the assignment asks for "a todo list with all todos of the logged-in user". The frontend splits them into To-do and Completed and orders them (ADR-025).
+  - **The todo key is the identifier in the URL** (`/api/todos/ZEN00006`), as in the prototype (`#/detail/ZEN00001`). It is unique only per user, so the backend always looks it up together with the logged-in user.
+  - **Only the canonical form of a key matches:** exactly the configured prefix followed by exactly the configured number of digits (`^ZEN\d{5}$` with the defaults), case-sensitive. `ZEN6`, `zen00006` and `ZEN000006` return 404, so every todo has one URL. Another user's todo, a deleted todo (ADR-024) and a key in any other form all return the same 404.
+  - **`PATCH` changes only the fields it sends**, the way JSON Merge Patch does: "Null values in the merge patch are given special meaning to indicate the removal of existing values in the target" ([RFC 7396](https://www.rfc-editor.org/rfc/rfc7396.html)). `description: null` clears the description; `title: null` is a 422, because the title is required. `completed: true` sets `completedAt` to now, unless the todo is already completed; `completed: false` clears it.
+  - **Unknown fields are ignored**, Symfony's default: "additional attributes that are not mapped to the denormalized object will be ignored" ([serializer.rst](https://github.com/symfony/symfony-docs/blob/8.2/serializer.rst)). The request DTOs contain only the fields in the table, so a client cannot set `key`, `createdAt` or `completedAt`.
+  - **A body that is not valid JSON is a 400.** A field with the wrong type (for example a number as the title) is a field error (422).
+  - **`GET /api/todos` returns all of the user's todos** that are not deleted, as a plain array, without pagination: the assignment asks for "a todo list with all todos of the logged-in user". The frontend splits them into To-do and Completed and orders them (ADR-025).
   - **Errors use Problem Details, [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html):** media type `application/problem+json`, with the members `type`, `title`, `status` and `detail`. Field errors are a 422 with an `errors` extension, as in the RFC's own example: each item has a `detail` (the message) and a `pointer` (a JSON Pointer to the field, for example `#/username`). Problems without a type of their own use `about:blank`, which "indicates that the problem has no additional semantics beyond that of the HTTP status code"; the RFC then says "the title SHOULD be the same as the recommended HTTP status phrase for that code".
-  - **Requests that are not allowed:** 403 for a failed CSRF check (ADR-028), 415 for a state-changing request whose body is not `application/json`.
+  - **Requests that are not allowed:** 403 for a failed CSRF check (ADR-028). 415 for a request with a body (register, login, creating and changing a todo) whose `Content-Type` is not `application/json`. Logout and delete have no body and need no `Content-Type`; the `Origin` check (ADR-028) applies to them all the same.
 
 - **Why:**
   - Plural collection, key in the URL and `PATCH` for a partial change are the common REST conventions (our assessment). `PATCH` fits completing a todo and editing it with one endpoint, without a separate "complete" action.
   - The key is what the user sees and what the prototype puts in the URL, so no other public ID is needed (ADR-032).
   - RFC 9457 is the standard for HTTP API errors, and one format lets the frontend handle all errors in one place: field errors go under the field, the rest into a toast (ADR-026). 422 is the status the RFC's validation example uses.
+  - Ignoring unknown fields needs no configuration, and the DTOs already limit what a client can change.
 - **Considered:**
   - **The `application/merge-patch+json` media type** that RFC 7396 registers. We use its semantics but keep `application/json` for every request, so that the JSON-only check from ADR-028 stays one rule (our choice).
+  - **Rejecting unknown fields** (`allow_extra_attributes: false`, serializer.rst): stricter, but it needs extra configuration and its own error, and protects nothing the DTOs do not already protect.
   - **Symfony's own error output.** Its `ProblemNormalizer` follows the older RFC 7807, defaults `type` to an RFC 2616 URL and reports deserialization errors as `violations` with `propertyPath` ([source, 7.4](https://github.com/symfony/symfony/blob/7.4/src/Symfony/Component/Serializer/Normalizer/ProblemNormalizer.php)). We shape errors ourselves with an exception listener, so that every error, field errors included, has the same format.
   - **`409 Conflict` or `422` for a taken username:** 422, because the frontend shows it under the field like any other field error (ADR-026).
+  - **An object around the list** (`{"items": [...]}`): it would let pagination be added later without a breaking change. Not needed at this scope; adding pagination later would change the response.
 - **Consequences:**
-  - Symfony's [`#[MapRequestPayload]`](https://github.com/symfony/symfony-docs/blob/7.4/controller.rst) returns 422 when validation fails, which is our status too; its response body is converted to our format by the listener.
+  - Symfony's [`#[MapRequestPayload]`](https://github.com/symfony/symfony-docs/blob/8.2/controller.rst) returns 422 when validation fails, which is our status too; its response body is converted to our format by the listener.
+  - **`PATCH` must tell a missing field from an explicit `null`.** A DTO property `?string $description = null` cannot: both end up `null`. The options are uninitialized typed properties checked with `isInitialized`, or decoding the body into an array; chosen during implementation.
+  - **To verify during implementation:** the status Symfony returns for a body that is not valid JSON and for a field with the wrong type, and that the listener turns both into our format.
   - The exact `type` URIs and messages are set during implementation.
 
 ## ADR-032: Data model
 
-- **Context:** The assignment forbids database auto-increment, sequences and triggers for the todo keys. The key design is ADR-009 and ADR-012, deletes are soft (ADR-024), the Completed section is ordered by completion time (ADR-025) and sessions are stored in PostgreSQL (ADR-020).
-- **Decision:** Three tables, created by Doctrine migrations:
-  - **`users`:** `id` (internal primary key), `username` (unique, at most 32 characters, ADR-021), `password` (the hash, 96 characters with sodium per ADR-029), `last_todo_number` (the per-user counter from ADR-009, starts at 0), `created_at`.
-  - **`todos`:** `id` (internal primary key), `user_id` (foreign key to `users`), `number` (32-bit `INT`, ADR-013), `title` (at most 255 characters), `description` (nullable text, at most 5,000 characters checked by the application, ADR-023), `completed_at` (nullable), `deleted_at` (nullable), `created_at`, `updated_at`. A unique index on `(user_id, number)`, which includes deleted todos, so a number is never given out twice.
+- **Context:** The assignment says about the keys: "Generate them in application code: no DB auto-increment, sequences, triggers or stored procedures." The key design is ADR-009 and ADR-012, deletes are soft (ADR-024), the Completed section is ordered by completion time (ADR-025) and sessions are stored in PostgreSQL (ADR-020).
+- **Decision:** Four tables, created by Doctrine migrations:
+  - **`users`:** `id` (UUID), `username` (unique, at most 32 characters, ADR-021), `password` (the hash, `VARCHAR(255)`, ADR-029), `created_at`.
+  - **`todo_counters`:** `user_id` (primary key, foreign key to `users`), `last_number` (starts at 0). The per-user counter from ADR-009. The row is created together with the user, in the registration transaction.
+  - **`todos`:** `id` (UUID), `user_id` (foreign key to `users`), `number` (32-bit `INT`, ADR-013), `title` (at most 255 characters), `description` (nullable text, at most 5,000 characters checked by the application, ADR-023), `completed_at` (nullable), `deleted_at` (nullable), `created_at`, `updated_at`. A unique index on `(user_id, number)`, which includes deleted todos, so a number is never given out twice.
   - **`sessions`:** the table `PdoSessionHandler` uses (ADR-020). The login time for the 30-day check (ADR-018) is stored in the session data, not in a column.
-  - **Internal primary keys are database identity columns** and never leave the backend. The API exposes only the todo key and the username (ADR-031).
+  - **Primary keys are UUIDv7, generated in PHP** by Symfony's Uid component, which describes v7 as "time-ordered UUIDs based on a high-resolution Unix Epoch timestamp source". The entities use the form the [Uid docs](https://github.com/symfony/symfony-docs/blob/8.2/components/uid.rst) recommend: `#[ORM\Column(type: 'uuid', unique: true)]`, `#[ORM\GeneratedValue(strategy: 'CUSTOM')]` and `#[ORM\CustomIdGenerator('doctrine.uuid_generator')]`. The IDs never leave the backend: the API exposes only the todo key and the username (ADR-031).
+  - **The counter is changed only with SQL** (Doctrine DBAL): the `UPDATE … SET last_number = last_number + 1 … RETURNING` from ADR-009. Its entity exists so that migrations know the table, but the application never loads it.
   - `completed` in the API is `completed_at IS NOT NULL`; there is no separate boolean.
   - All times are stored with time zone and returned in UTC.
 - **Why:**
-  - The assignment's rule is about the keys ("Generate them in application code: no DB auto-increment, sequences, triggers or stored procedures"). The key number comes from the counter in application code; the internal primary key is a separate, technical ID that no key is derived from. An integer identity is the usual primary key for Doctrine entities (our assessment).
-  - The counter lives on the user row, so the `UPDATE … RETURNING` from ADR-009 locks one row per user and needs no extra table.
-  - The number orders todos by creation within a user, so "oldest first" (ADR-025) can sort by `number` instead of by a timestamp, with no ties. The Completed section sorts by `completed_at`, newest first, then by `number`, in case two todos were completed in the same second.
+  - **No sequence anywhere in the schema.** An identity column in PostgreSQL is backed by an implicit sequence. The assignment's rule is about the keys, and an internal ID is not a key, but a reviewer who sees `GENERATED … AS IDENTITY` in a migration would rightly ask. UUIDv7 generated in PHP avoids the question for almost no cost, and being time-ordered, it keeps new rows at the end of the index (our understanding, not measured).
+  - **The counter has its own table** because the logged-in `User` entity is loaded on every request. Its counter value in memory would be out of date as soon as the `UPDATE … RETURNING` ran, and a single line of code that set it in PHP would write the old value back. Doctrine writes only changed fields, so this is safe today, but it is a trap. A table the application never loads cannot be overwritten that way. It is also the design the [key generation analysis](./analysis/03-key-generation-under-concurrency.md) tested.
+  - **The password column is 255 characters**, as the [Symfony docs](https://github.com/symfony/symfony-docs/blob/7.4/security/passwords.rst) recommend ("`varchar(255)` should be a good setting"), because "the length of the hashed passwords may change in the future", for example when the hashing parameters are tuned (ADR-029).
+  - The number orders todos by creation within a user, so "oldest first" (ADR-025) can sort by `number` instead of by a timestamp, with no ties. The Completed section sorts by `completed_at`, newest first, then by `number`: Doctrine's `datetimetz` type stores whole seconds, so two todos can be completed in the same second.
   - One nullable `completed_at` cannot disagree with a boolean.
 - **Considered:**
-  - **A UUID primary key**, or an integer key plus a public UUID. A common pattern when a record needs a public ID that does not reveal how many records exist; here the todo key is that public ID, and users are never addressed by ID.
+  - **Integer identity primary keys.** The usual choice with Doctrine and defensible, since the rule is about keys, but it brings a sequence into the schema (see above).
+  - **The counter as a column on `users`:** one table fewer, with the trap described above.
   - **`(user_id, number)` as the todos' primary key**, without `id`: possible, but Doctrine works more simply with a single-column key (our assessment).
-  - **A separate counter table** (`user_id`, `last_number`): what the [key generation analysis](./analysis/03-key-generation-under-concurrency.md) tested; a column on `users` behaves the same and is one table fewer (our reasoning, to be confirmed by the concurrency test in the backend).
 - **Consequences:**
-  - Every todo query filters by `user_id` and `deleted_at IS NULL`; the unique index on `(user_id, number)` serves the lookup by key.
+  - Every todo query filters by `user_id` and `deleted_at IS NULL`; the unique index on `(user_id, number)` serves the lookup by key. The filter lives in one repository method, so it cannot be forgotten.
   - The concurrency test from the analysis is repeated against the real endpoint.
+  - **To verify during implementation:** that Doctrine stores the `uuid` type in a native PostgreSQL `uuid` column (the Uid docs do not say).
 
-## ADR-033: Symfony 8.2 on PHP 8.4
+## ADR-033: Symfony 8.2 on PHP 8.5
 
 - **Context:** As of 2026-12-05 ([symfony.com/releases](https://symfony.com/releases)), Symfony 8.2 is the current stable version: released in November 2026, supported until the end of July 2027, PHP 8.4.0 or higher ([8.2](https://symfony.com/releases/8.2)). Symfony 7.4 is the current long-term support (LTS) version: released in November 2025, bug fixes until November 2028, security fixes until November 2029, PHP 8.2.0 or higher ([7.4](https://symfony.com/releases/7.4)). The next LTS, 8.4, is planned for November 2027. Per the [release process](https://symfony.com/doc/current/contributing/community/releases.html), a minor version "doesn't include any breaking changes, so you can safely upgrade your applications", while a major version "can contain breaking changes"; the last minor of a major contains the deprecated features and the next major "removes all of them". Major upgrades "are the most difficult to upgrade, as they are allowed to break backward compatibility" ([upgrading a major version](https://symfony.com/doc/current/setup/upgrade_major.html)).
-- **Decision:** Symfony 8.2, the newest stable version, on PHP 8.4, in the official `php:8.4-fpm` image (ADR-010, ADR-029).
+- **Decision:** Symfony 8.2, the newest stable version, on PHP 8.5, in the official `php:8.5-fpm` image (ADR-010, ADR-029).
 - **Why:**
   - Starting on 8.x leaves only minor upgrades ahead (8.2 → 8.3 → 8.4 LTS), which the [backward compatibility promise](https://symfony.com/doc/current/contributing/code/bc.html) covers: "we promise you backward compatibility (BC) for all minor Symfony releases". Starting on 7.4 would mean the harder major upgrade to 8.x later, at the latest when 7.4's security support ends in November 2029.
   - The short support of 8.2 does not matter for this project: it is reviewed and extended in the interview, not run in production.
-  - The bundles we use support it. The newest releases on Packagist allow Symfony 8: [NelmioApiDocBundle](https://repo.packagist.org/p2/nelmio/api-doc-bundle.json) 5.14.0, [DoctrineBundle](https://repo.packagist.org/p2/doctrine/doctrine-bundle.json) 3.4.2 and [DoctrineMigrationsBundle](https://repo.packagist.org/p2/doctrine/doctrine-migrations-bundle.json) 4.0.1.
-  - PHP 8.4 is the minimum for Symfony 8.2, and the newest DoctrineBundle and DoctrineMigrationsBundle require `"php":"^8.4"` too (Packagist). The sodium extension was already checked in the `php:8.4-fpm` image (ADR-029).
-- **Considered:** Symfony 7.4 LTS: three more years of support with no upgrade needed, but a major upgrade with breaking changes at the end of it.
+  - The bundles we use support it. The newest releases on Packagist allow Symfony 8: [NelmioApiDocBundle](https://repo.packagist.org/p2/nelmio/api-doc-bundle.json) 5.14.0, [DoctrineBundle](https://repo.packagist.org/p2/doctrine/doctrine-bundle.json) 3.4.2 and [DoctrineMigrationsBundle](https://repo.packagist.org/p2/doctrine/doctrine-migrations-bundle.json) 4.0.1. Both Doctrine bundles require `"php":"^8.4"`, which PHP 8.5 meets.
+  - **PHP 8.5** is in active support until 31 December 2027 and in security support until 31 December 2029 ([supported versions](https://www.php.net/supported-versions.php)). Its official image builds sodium as well: the [`php:8.5-fpm` Dockerfile](https://github.com/docker-library/php/blob/master/8.5/bookworm/fpm/Dockerfile) (Debian bookworm) has `--with-sodium=shared` and `RUN docker-php-ext-enable sodium`, as the 8.4 one checked in ADR-029.
+- **Considered:**
+  - **Symfony 7.4 LTS:** three more years of support with no upgrade needed, but a major upgrade with breaking changes at the end of it.
+  - **PHP 8.4,** the minimum for Symfony 8: its active support ends on 31 December 2026 (supported versions), within weeks.
+  - **PHP 8.6,** the newest: released on 19 November 2026 (supported versions). Too new to expect every library to have been tested with it (our assessment).
 - **Consequences:**
   - **In production, the version would have to be kept up to date.** A standard minor version gets bug and security fixes for 8 months (release process), so 8.2 is supported until the end of July 2027. A production app would upgrade to 8.3 (planned for May 2027) and then to 8.4 LTS (November 2027), following each release's UPGRADE file and fixing deprecations along the way ([upgrading a minor version](https://symfony.com/doc/current/setup/upgrade_minor.html)).
   - The Symfony documentation linked earlier in this log is the 7.4 version. Behavior we rely on is checked against the 8.2 documentation during implementation.
+
+## ADR-034: TypeScript types for the API written by hand
+
+- **Context:** The frontend needs types for the API's requests and responses. They can be written by hand from ADR-031 or generated from the OpenAPI schema.
+- **Decision:** Written by hand, in one file next to the API client.
+- **Why:**
+  - There are about five types (the user, the todo, the request bodies, the problem with its field errors). Generating them needs a running backend, a generator as a new dependency and a build step, and in phase 1 the frontend would wait for the backend (our assessment).
+  - In the owner's experience, the frontend usually needs a little more than the API's shapes: helper types and types for transformed data. Generated types can be a base to extend, but they rarely save much at this size.
+- **Considered:** Generating the types from the OpenAPI schema: they could not drift from the backend. Worth it for a larger API.
+- **Consequences:** The types can drift from the backend. Each phase of the [plan](./plan.md) ends with the frontend working against the real API, which catches a mismatch.
