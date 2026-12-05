@@ -18,6 +18,22 @@ describe('TextField', () => {
     expect(input).toHaveAccessibleDescription('The field is mandatory');
   });
 
+  test('shows the hint under the field as its description', () => {
+    render(<TextField label="Username" hint="3–32 characters" />);
+
+    const input = screen.getByLabelText('Username');
+    expect(input).toHaveAccessibleDescription('3–32 characters');
+    expect(input).not.toHaveAttribute('aria-invalid');
+  });
+
+  test('describes the field with the error first, then the hint', () => {
+    render(<TextField label="Username" hint="3–32 characters" error="The field is mandatory" />);
+
+    expect(screen.getByLabelText('Username')).toHaveAccessibleDescription(
+      'The field is mandatory 3–32 characters'
+    );
+  });
+
   test('marks a required field without turning on the browser validation', () => {
     render(<TextField label="Username" required />);
 

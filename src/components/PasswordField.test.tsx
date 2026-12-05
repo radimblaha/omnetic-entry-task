@@ -22,6 +22,14 @@ describe('PasswordField', () => {
     expect(screen.getByLabelText('Password')).toHaveAccessibleDescription('The field is mandatory');
   });
 
+  test('shows the hint under the field as its description', () => {
+    render(<PasswordField label="Password" hint="At least 15 characters." />);
+
+    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(
+      'At least 15 characters.'
+    );
+  });
+
   test('the toggle does not submit the form', () => {
     const onSubmit = jest.fn((event: {preventDefault: () => void}) => event.preventDefault());
     render(
