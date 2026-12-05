@@ -10,9 +10,7 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 
 ## Open decisions
 
-| Area | Topic           | Options                                                                                          | Notes / next step                                                                                                                                                                                                                                     |
-| ---- | --------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Auth | Login mechanism | Symfony's `json_login` authenticator on the firewall; own controller calling `Security::login()` | Needs a deeper look. `json_login` checks the password and starts the session, and works with `login_throttling`, but the firewall handles the endpoint, so the OpenAPI schema probably has to describe it by hand. An own controller is all our code. |
+None at the moment. A new open question gets a row here with the columns Area, Topic, Options and Notes / next step.
 
 ## Decided
 
@@ -47,6 +45,7 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 | [ADR-027](#adr-027-form-validation-with-zod-and-react-hook-form)                       | Form validation with Zod and React Hook Form                            | 2026-12-04 |
 | [ADR-028](#adr-028-csrf-protection-symfonys-stateless-csrf-json-only-samesitestrict)   | CSRF protection: Symfony's stateless CSRF, JSON only, `SameSite=Strict` | 2026-12-04 |
 | [ADR-029](#adr-029-password-hashing-with-sodium-argon2id)                              | Password hashing with `sodium` (Argon2id)                               | 2026-12-04 |
+| [ADR-030](#adr-030-login-with-symfonys-built-in-json_login)                            | Login with Symfony's built-in `json_login`                              | 2026-12-05 |
 
 ---
 
@@ -368,3 +367,29 @@ The assignment in [README.task.md](../README.task.md) always takes precedence. W
 - **Consequences:**
   - Each hash uses at least 64 MiB of memory and takes a moment, which is the point: it makes guessing passwords expensive. With the attempt limits from ADR-019 this is fine for our load (our assessment). In production the parameters would be tuned to the measured load, based on monitoring data.
   - A stored hash is 96 characters long (passwords.rst).
+
+## ADR-030: Login with Symfony's built-in `json_login`
+
+- **Context:** The frontend logs in with `POST /api/login` and a JSON body with the username and the password; the server checks the password and starts the session (ADR-018, ADR-020). Three ways were considered:
+  - Symfony's built-in `json_login` authenticator on the firewall.
+  - A custom authenticator: our own class plugged into the firewall ([custom_authenticator.rst](https://github.com/symfony/symfony-docs/blob/7.4/security/custom_authenticator.rst)).
+  - An own controller that checks the password itself and calls `Security::login()`.
+- **Decision:** `json_login` ([security.rst](https://github.com/symfony/symfony-docs/blob/7.4/security.rst), "JSON Login"), with the `check_path` on our login route.
+  - On wrong credentials "an HTTP 401 Unauthorized JSON response is returned". A custom failure handler only shapes that response into our error format; it does not touch the password check.
+  - On success our controller runs: "This login controller will be called after the authenticator successfully authenticates the user." It returns the logged-in user. The route is in our code, so NelmioApiDocBundle documents it like any other endpoint.
+  - Logout uses the firewall's `logout`. Its default is to redirect to a target, so a `LogoutEvent` listener returns a JSON response instead.
+- **Why:** Authentication is the part where own code is most likely to be wrong and least likely to be noticed, so we use the framework's mechanism, which is maintained and used by many applications. The general rule is not to write your own authentication (our reasoning). An own controller would have to handle what the framework does for us, for example answering as fast for an unknown user as for a wrong password, so that response times do not reveal which accounts exist; the [OWASP Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) warns that "the processing time can be significantly different according to the case (success vs failure)". A custom authenticator would give full control over the request and errors, but we do not need it.
+- **To verify during implementation** (the docs we read do not say):
+  - that `json_login` starts the session on the stateful firewall,
+  - that `login_throttling` (ADR-019) applies to `json_login`,
+  - that logout invalidates the session on the server,
+  - how the `Origin` check from ADR-028 covers the login request, since `json_login` has no `enable_csrf` option (only `form_login` does); `SameSite=Strict` and the JSON-only API already protect it.
+- **Considered and rejected:**
+  - A custom authenticator: more own code in the security path for no need we have now. It stays the fallback if `json_login` turns out hard to adapt.
+  - An own controller with `Security::login()`: the password check, the timing and the attempt limits would all be ours.
+  - JWT instead of a session. The assignment does not ask for it; it says "Auth is cookie-based" and "No tokens in `localStorage`", so a JWT would have to live in an `HttpOnly` cookie. It would add complexity without a need (our assessment, not checked against documentation this time):
+    - The server keeps no record of a JWT, so logout cannot end it before it expires, unless the server keeps a list of revoked tokens, which is state again.
+    - A 30-day login (ADR-018) would need a short access token and a long refresh token that is stored, rotated on use and revocable: much more code than a session.
+    - Signing keys have to be managed and rotated.
+    - A JWT in a cookie is sent automatically like a session cookie, so CSRF protection (ADR-028) is needed all the same.
+    - JWT suits APIs used by several services or by mobile apps, where the server should keep no state. Zentask is one web app with one backend, and a session can be ended on the server at any time.
