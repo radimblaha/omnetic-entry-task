@@ -9,3 +9,6 @@ parameters:
         - tests/
     excludePaths:
         - config/reference.php
+        - tests/object-manager.php
+    doctrine:
+        objectManagerLoader: tests/object-manager.php

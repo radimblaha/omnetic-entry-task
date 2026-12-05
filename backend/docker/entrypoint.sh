@@ -12,6 +12,9 @@ if [ "$1" = 'php-fpm' ]; then
 
     php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
 
+    # Stops the container when todo_key.digits is too small for the keys given out (ADR-013).
+    php bin/console app:todo-keys:check
+
     # PHP-FPM workers run as www-data and write the cache and logs.
     mkdir -p var
     chown -R www-data:www-data var
