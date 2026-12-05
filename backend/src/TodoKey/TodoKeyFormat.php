@@ -74,7 +74,8 @@ final class TodoKeyFormat
 
     /**
      * The number in a key, or `null` when the key is not in its one canonical form: exactly the
-     * prefix and exactly the configured number of digits, case-sensitive (ADR-031).
+     * prefix and exactly the configured number of digits, case-sensitive (ADR-031). All zeros
+     * is not a key either: numbers start at 1, so `parse()` accepts exactly what `format()` gives.
      */
     public function parse(string $key): ?int
     {
@@ -83,6 +84,8 @@ final class TodoKeyFormat
             return null;
         }
 
-        return (int) $matches[1];
+        $number = (int) $matches[1];
+
+        return $number >= 1 ? $number : null;
     }
 }

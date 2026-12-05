@@ -27,3 +27,15 @@ services:
     Symfony\Component\HttpFoundation\Session\Storage\Handler\PdoSessionHandler:
         arguments:
             - '%env(DATABASE_URL)%'
+
+when@test:
+    services:
+        # The handler opens its own connection from DATABASE_URL, so it does not get the
+        # "_test" suffix that config/packages/doctrine.yaml gives Doctrine's database name.
+        # Without this, the test database's schema would not include the sessions table, and a
+        # schema diff there would drop it.
+        Symfony\Component\HttpFoundation\Session\Storage\Handler\PdoSessionHandler:
+            arguments:
+                - 'pgsql:host=%env(key:host:url:DATABASE_URL)%;port=%env(key:port:url:DATABASE_URL)%;dbname=%env(key:path:url:DATABASE_URL)%_test%env(default::TEST_TOKEN)%'
+                - db_username: '%env(key:user:url:DATABASE_URL)%'
+                  db_password: '%env(key:pass:url:DATABASE_URL)%'

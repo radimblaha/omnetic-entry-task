@@ -59,6 +59,7 @@ final class TodoKeyFormatTest extends TestCase
         yield 'another prefix' => ['ABC00006'];
         yield 'trailing newline' => ["ZEN00006\n"];
         yield 'not a number' => ['ZEN0000A'];
+        yield 'zero' => ['ZEN00000'];
         yield 'empty' => [''];
     }
 

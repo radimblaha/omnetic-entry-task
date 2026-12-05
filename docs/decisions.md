@@ -159,7 +159,10 @@ None at the moment. A new open question gets a row here with the columns Area, T
 - **Considered:**
   - Keeping the container running after a failed start check, so that the frontend could show the error too: the API would run with a known wrong configuration.
   - Checking on the first request: PHP-FPM keeps no state between requests, so the result would have to be cached and invalidated.
-- **Consequences:** With a wrong setting, the whole API is down until the configuration is fixed, and the frontend can only show that the server is unavailable. The setting lives in YAML parameters (ADR-014).
+- **Consequences:**
+  - With a wrong setting, the whole API is down until the configuration is fixed, and the frontend can only show that the server is unavailable. The setting lives in YAML parameters (ADR-014).
+  - Lowering the digits while the app runs (debug mode rebuilds the container) breaks reading too, not only creating. A user with a todo whose number no longer fits gets a 500 for the list, with the format error in the log, until the setting is fixed or a restart's start check stops the container.
+    - Considered: showing such a number as it is, longer than the format. The key would then not lead back to its todo, because `GET /api/todos/{key}` accepts only the canonical form (ADR-031).
 
 ## ADR-014: Key prefix and digits as YAML parameters
 
