@@ -239,6 +239,7 @@ None at the moment. A new open question gets a row here with the columns Area, T
     - login: Symfony's `login_throttling` on the firewall (5 attempts per minute by default; a custom limiter can count per IP and per username and IP, per security.rst),
     - registration: the RateLimiter component used directly.
   - The exact limits are set during implementation.
+  - The limits count by the client's IP (`Request::getClientIp()`). Behind a proxy, PHP sees the proxy's address, so production must configure `framework.trusted_proxies` and forward the client's IP; otherwise 5 wrong passwords from anyone lock a username, and 25 lock the login for everybody ([analysis 05](./analysis/05-login-session-and-csrf.md)). In dev all browsers come through the Vite proxy, which is acceptable locally.
 - **Why:** The user has just chosen the password, so asking for it again right away adds a step without adding security (our reasoning). The generic message and the attempt limits follow OWASP.
 
 ## ADR-020: Sessions stored in PostgreSQL
@@ -397,6 +398,7 @@ None at the moment. A new open question gets a row here with the columns Area, T
   - `json_login` starts the session on the stateful firewall and renews its ID (ADR-019).
   - `login_throttling` applies to `json_login`. A throttled login is reported as `TooManyLoginAttemptsAuthenticationException` and goes through the failure handler, which answers it with 429 (ADR-031). The handler does not yet send `Retry-After`.
   - Logout deletes the session on the server and the cookie in the browser.
+  - An unknown username is answered as fast as a wrong password: Symfony's `UserNotFoundPasswordCheckListener` hashes the presented password before rejecting an unknown user. Measured on the stack; both cost one Argon2id operation.
   - The login is protected by the `Origin` check (ADR-028), which runs before the firewall.
 - **Considered and rejected:**
   - A custom authenticator: more own code in the security path for no need we have now. It stays the fallback if `json_login` turns out hard to adapt.

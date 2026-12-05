@@ -19,7 +19,6 @@ security:
         main:
             lazy: true
             provider: users
-            user_checker_on_refresh: true
 
             # Login with JSON (ADR-030). On success the login controller returns the user.
             json_login:
