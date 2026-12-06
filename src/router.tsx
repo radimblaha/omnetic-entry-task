@@ -4,14 +4,18 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  redirect,
   type RouterHistory,
 } from '@tanstack/react-router';
+import {isUnauthorized} from './api/client';
+import {meQueryOptions} from './auth/session';
 import {AppLayout} from './pages/AppLayout';
 import {EditTodoPage} from './pages/EditTodoPage';
 import {LoginPage} from './pages/LoginPage';
 import {NewTodoPage} from './pages/NewTodoPage';
 import {NotFoundPage} from './pages/NotFoundPage';
 import {RegisterPage} from './pages/RegisterPage';
+import {LoadingPage, StartupErrorPage} from './pages/StartupErrorPage';
 import {TodoDetailPage} from './pages/TodoDetailPage';
 import {TodoListPage} from './pages/TodoListPage';
 
@@ -21,38 +25,78 @@ export interface RouterContext {
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
   notFoundComponent: NotFoundPage,
+  // The session check failed with a network error or a 5xx (ADR-026). No route below sets an
+  // `errorComponent`, and the router has no default one, so such errors end up here.
+  errorComponent: StartupErrorPage,
 });
 
+// Every route below checks the session in its `beforeLoad`, so each shows the loading page while
+// that takes long (the router's `pendingMs`). On the root route it would not show: the router
+// takes the pending component of the first route that is still loading, which is the child
+// (`offerPending` in router-core's `load-client.ts`).
+
+/** The login and registration pages are for logged-out users; a logged-in one gets the list. */
+async function redirectIfLoggedIn({context}: {context: RouterContext}) {
+  try {
+    await context.queryClient.ensureQueryData(meQueryOptions);
+  } catch (error) {
+    if (isUnauthorized(error)) {
+      return;
+    }
+    throw error;
+  }
+  throw redirect({to: '/'});
+}
+
 /**
- * The login page's search parameters: `loggedOut` shows "You've been logged out" (ADR-018).
- * Anything else in the address is dropped.
+ * The login page's search parameters: `loggedOut` shows "You've been logged out" (ADR-018), and
+ * `redirect` is the page to open after login (ADR-016). Other values are ignored.
  */
-export type LoginSearch = {loggedOut?: true};
+export type LoginSearch = {loggedOut?: true; redirect?: string};
 
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/login',
-  validateSearch: (search: Record<string, unknown>): LoginSearch => {
-    const valid: LoginSearch = {};
-    if (search.loggedOut === true) {
-      valid.loggedOut = true;
-    }
-    return valid;
-  },
+  // Both keys are always returned, `undefined` when missing or invalid: the router puts the
+  // result over the raw parameters, so a key left out would keep its raw value (`?loggedOut=yes`).
+  validateSearch: (search: Record<string, unknown>): LoginSearch => ({
+    loggedOut: search.loggedOut === true ? true : undefined,
+    redirect: typeof search.redirect === 'string' ? search.redirect : undefined,
+  }),
+  beforeLoad: redirectIfLoggedIn,
+  pendingComponent: LoadingPage,
   component: LoginPage,
 });
 
 const registerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/register',
+  beforeLoad: redirectIfLoggedIn,
+  pendingComponent: LoadingPage,
   component: RegisterPage,
 });
 
-// The pages that need a login. Phase 2 adds the auth guard here, as a `beforeLoad` that
-// redirects to `/login` (ADR-016).
+/**
+ * The pages that need a login (ADR-016). Without a session they open the login page, which
+ * returns to the page after login. The user is asked for once and kept (`meQueryOptions`); it is
+ * put into the route context, where the pages read it (`useCurrentUser`).
+ */
 const protectedRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'protected',
+  beforeLoad: async ({context, location}) => {
+    try {
+      const user = await context.queryClient.ensureQueryData(meQueryOptions);
+      return {user};
+    } catch (error) {
+      if (isUnauthorized(error)) {
+        // `href` is the path with the search and the hash, without the origin.
+        throw redirect({to: '/login', search: {redirect: location.href}});
+      }
+      throw error;
+    }
+  },
+  pendingComponent: LoadingPage,
   component: AppLayout,
 });
 

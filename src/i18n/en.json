@@ -1,6 +1,7 @@
 {
   "app.title": "Zentask",
   "app.pageTitle": "{{page}} - Zentask",
+  "app.loading": "Loading…",
   "auth.username": "Username",
   "auth.password": "Password",
   "login.title": "Log in",
@@ -9,6 +10,7 @@
   "login.submit": "Log in",
   "login.noAccount": "Don’t have an account?",
   "login.registerLink": "Register",
+  "login.loggedOut": "You've been logged out. Please log in again.",
   "register.title": "Register",
   "register.heading": "Create your account!",
   "register.intro": "Welcome to Zentask! Pick a username and password to start organising your tasks.",
@@ -56,5 +58,7 @@
   "passwordField.hide": "Hide password",
   "toast.label": "Notification",
   "toast.viewportLabel": "Notifications ({hotkey})",
-  "toast.close": "Close"
+  "toast.close": "Close",
+  "startup.retry": "Try again",
+  "error.network": "We couldn't reach Zentask. Check your connection and try again."
 }

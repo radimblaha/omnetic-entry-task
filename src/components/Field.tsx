@@ -1,5 +1,5 @@
 import {useId, type AriaAttributes, type ReactNode} from 'react';
-import {cx} from './styles';
+import {cx, errorText, hintText} from './styles';
 
 /** The props every field takes on top of its native element's. */
 export type FieldOwnProps = {
@@ -85,12 +85,12 @@ export function Field({label, error, hint, required, ids, children}: FieldProps)
         {children}
       </div>
       {hint && (
-        <p id={ids.hintId} className="mt-1 text-caption text-text-secondary">
+        <p id={ids.hintId} className={cx('mt-1', hintText)}>
           {hint}
         </p>
       )}
       {error && (
-        <p id={ids.errorId} className="mt-1 text-caption text-text-danger">
+        <p id={ids.errorId} className={cx('mt-1', errorText)}>
           {error}
         </p>
       )}

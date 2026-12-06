@@ -10,7 +10,6 @@ async function renderLoggedIn() {
   const router = renderApp('/', {api});
   expect(await screen.findByRole('heading', {level: 1})).toHaveTextContent('Hello');
   const {queryClient} = router.options.context;
-  queryClient.setQueryData(meQueryKey, {username: 'mia.k'});
   return {api, router, queryClient};
 }
 
@@ -31,9 +30,16 @@ test.each([
     expect(screen.getByRole('heading', {level: 1})).toHaveTextContent(
       'It’s good to have you back!'
     );
-    // The page that was open did not ask for the user again; at most the login page checked
+    if (loggedOutFlag) {
+      expect(screen.getByRole('status')).toHaveTextContent(
+        "You've been logged out. Please log in again."
+      );
+    } else {
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    }
+    // The page that was open did not ask for the user again; only the login page checked
     // whether there is a session.
-    expect(requestsTo('GET /api/me').length - meRequestsBefore).toBeLessThanOrEqual(1);
+    expect(requestsTo('GET /api/me').length - meRequestsBefore).toBe(1);
     expect(queryClient.getQueryData(meQueryKey)).toBeUndefined();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   }

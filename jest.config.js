@@ -1,5 +1,6 @@
 module.exports = {
-  testEnvironment: 'jsdom',
+  // jsdom, with the Fetch API classes TanStack Router's redirects need.
+  testEnvironment: '<rootDir>/src/test/jsdomEnvironment.ts',
   // Only the frontend: Jest must not walk backend/, its vendor/ included (ADR-003).
   roots: ['<rootDir>/src'],
   setupFilesAfterEnv: ['<rootDir>/src/setupTests.ts'],
