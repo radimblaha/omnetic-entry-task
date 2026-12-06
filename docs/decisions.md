@@ -480,7 +480,8 @@ None at the moment. A new open question gets a row here with the columns Area, T
 - **Consequences:**
   - Symfony's [`#[MapRequestPayload]`](https://github.com/symfony/symfony-docs/blob/8.2/controller.rst) returns 422 when validation fails, which is our status too; its response body is converted to our format by the listener.
   - **`PATCH` must tell a missing field from an explicit `null`.** A DTO property `?string $description = null` cannot: both end up `null`. The options are uninitialized typed properties checked with `isInitialized`, or decoding the body into an array; chosen during implementation.
-  - **To verify during implementation:** the status Symfony returns for a body that is not valid JSON and for a field with the wrong type, and that the listener turns both into our format.
+  - **Verified for login** (`JsonRequestTest`): a body that is not valid JSON, or one without the `username` or `password` key, is a 400 Problem: `json_login` throws `BadRequestHttpException`, which is not an authentication failure, so it reaches our listener. A `POST`, `PUT` or `PATCH` to `/api/` whose `Content-Type` is not JSON is a 415 from `JsonRequestListener`; `application/json; charset=utf-8` counts as JSON, and logout needs no `Content-Type`. The listener runs before the firewall because `json_login` skips a request that is not JSON, which would otherwise reach the login controller unauthenticated.
+  - **To verify during implementation:** the status for a field with the wrong type (registration and todos, through `#[MapRequestPayload]`), and that the listener turns it into our format.
   - The exact `type` URIs and messages are set during implementation.
 
 ## ADR-032: Data model
