@@ -2,6 +2,7 @@
 // keep the cache in step with the API. Changes are not optimistic: the cache changes when the API
 // has answered.
 import {queryOptions, useMutation, useQueryClient, type QueryClient} from '@tanstack/react-query';
+import {useNavigate} from '@tanstack/react-router';
 import {useTranslation} from 'react-i18next';
 import {api, isApiError, isUnauthorized} from '../api/client';
 import {errorToastKey} from '../api/errorToast';
@@ -113,7 +114,7 @@ export function useDeleteTodo({onError}: MutationOptions = {}) {
       queryClient.setQueryData<Todo[]>(todoListQueryKey, (list) =>
         list?.filter((item) => item.key !== key)
       );
-      // A page that still shows the todo removes it once it has left (see `forgetTodo`): removed
+      // A page that still shows the todo removes it once it has left (see `useLeaveTodo`): removed
       // under it, the page's query would fetch it again and get a 404.
       queryClient.removeQueries({queryKey: todoQueryKey(key), exact: true, type: 'inactive'});
       refreshList(queryClient);
@@ -126,11 +127,19 @@ export function useDeleteTodo({onError}: MutationOptions = {}) {
 }
 
 /**
- * Forgets a todo that is gone, after the page that showed it has left: otherwise going back to
- * it within the `staleTime` would show it from the cache.
+ * Leaves the page of a todo that is gone, deleted here or elsewhere, for the list, as the
+ * prototype does for a missing todo. The todo is forgotten only once the page has left: removed
+ * under the page, its query would fetch it again. Left in the cache, going back to it within the
+ * `staleTime` would show it. The navigation passes the unsaved-changes blocker of the edit page:
+ * there is nothing left to save.
  */
-export function forgetTodo(queryClient: QueryClient, key: string) {
-  queryClient.removeQueries({queryKey: todoQueryKey(key), exact: true});
+export function useLeaveTodo(key: string) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  return async () => {
+    await navigate({to: '/', ignoreBlocker: true});
+    queryClient.removeQueries({queryKey: todoQueryKey(key), exact: true});
+  };
 }
 
 /**

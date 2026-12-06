@@ -8,23 +8,30 @@ import {
   type MockRoutes,
 } from './test/apiMock';
 import {renderApp} from './test/render';
+import {prototypeTodos, todoBackend} from './test/todos';
 
 const loggedOutMessage = "You've been logged out. Please log in again.";
 
-// The headings and the todos come from the static fixtures until the pages use the API.
+/** The prototype's todos behind the fake API; `ZEN99999` does not exist. */
+function withTodos(): MockRoutes {
+  const {routes} = todoBackend(prototypeTodos);
+  routes['GET /api/todos/ZEN99999'] = {status: 404, body: problem(404)};
+  return routes;
+}
+
 test.each([
   ['/login', 'It’s good to have you back!', 'Log in - Zentask', loggedOut],
   ['/register', 'Create your account!', 'Register - Zentask', loggedOut],
-  ['/', 'Hello anette.black!', 'Tasks - Zentask', loggedInAs()],
-  ['/new', 'New task', 'New task - Zentask', loggedInAs()],
-  ['/todos/ZEN00001', 'Meeting with the contributors', 'Task ZEN00001 - Zentask', loggedInAs()],
+  ['/', 'Hello anette.black!', 'Tasks - Zentask', withTodos()],
+  ['/new', 'New task', 'New task - Zentask', withTodos()],
+  ['/todos/ZEN00001', 'Meeting with the contributors', 'Task ZEN00001 - Zentask', withTodos()],
   [
     '/todos/ZEN00001/edit',
     'Meeting with the contributors',
     'Edit task ZEN00001 - Zentask',
-    loggedInAs(),
+    withTodos(),
   ],
-  ['/todos/ZEN99999', 'Page not found', 'Page not found - Zentask', loggedInAs()],
+  ['/todos/ZEN99999', 'Page not found', 'Page not found - Zentask', withTodos()],
   ['/no-such-page', 'Page not found', 'Page not found - Zentask', loggedOut],
 ])('%s shows "%s" titled "%s"', async (path, heading, title, api) => {
   renderApp(path, {api});

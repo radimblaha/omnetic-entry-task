@@ -4,22 +4,23 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  notFound,
   redirect,
   type RouterHistory,
 } from '@tanstack/react-router';
-import {isUnauthorized} from './api/client';
+import {isApiError, isUnauthorized} from './api/client';
 import {meQueryOptions} from './auth/session';
 import {AppLayout} from './pages/AppLayout';
 import {EditTodoPage} from './pages/EditTodoPage';
 import {LoginPage} from './pages/LoginPage';
 import {NewTodoPage} from './pages/NewTodoPage';
-import {NotFoundPage} from './pages/NotFoundPage';
+import {NotFoundCard, NotFoundPage} from './pages/NotFoundPage';
 import {RegisterPage} from './pages/RegisterPage';
 import {LoadingPage, StartupErrorPage} from './pages/StartupErrorPage';
 import {TodoDetailPage} from './pages/TodoDetailPage';
 import {TodoListPage} from './pages/TodoListPage';
 import {TodoLoadError, TodoLoading} from './pages/TodoLoadError';
-import {todoListQueryOptions} from './todos/queries';
+import {todoListQueryOptions, todoQueryOptions} from './todos/queries';
 
 export interface RouterContext {
   queryClient: QueryClient;
@@ -122,9 +123,28 @@ const newTodoRoute = createRoute({
   component: NewTodoPage,
 });
 
+/**
+ * Loads one todo for its detail or edit page. A 404 (another user's todo, a deleted one, a key in
+ * another form, ADR-031) shows the not-found card inside the layout.
+ */
+async function loadTodo({context, params}: {context: RouterContext; params: {key: string}}) {
+  try {
+    await context.queryClient.query(todoQueryOptions(params.key));
+  } catch (error) {
+    if (isApiError(error) && error.status === 404) {
+      throw notFound();
+    }
+    throw error;
+  }
+}
+
 const todoDetailRoute = createRoute({
   getParentRoute: () => protectedRoute,
   path: '/todos/$key',
+  loader: loadTodo,
+  pendingComponent: TodoLoading,
+  errorComponent: TodoLoadError,
+  notFoundComponent: NotFoundCard,
   component: TodoDetailPage,
 });
 
