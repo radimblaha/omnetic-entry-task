@@ -245,7 +245,9 @@ final class RegisterTest extends ApiTestCase
         $retryAfter = $this->client->getResponse()->headers->get('Retry-After');
         self::assertIsString($retryAfter);
         self::assertMatchesRegularExpression('/^[1-9][0-9]*$/', $retryAfter);
-        self::assertLessThanOrEqual(3600, (int) $retryAfter);
+        // About an hour: Symfony rounds the end of the window up and the current time down, so
+        // it can be one second more (RateLimitAttributeListener).
+        self::assertLessThanOrEqual(3601, (int) $retryAfter);
     }
 
     private function register(string $username, string $password = self::PASSWORD): void
