@@ -23,9 +23,22 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
   notFoundComponent: NotFoundPage,
 });
 
+/**
+ * The login page's search parameters: `loggedOut` shows "You've been logged out" (ADR-018).
+ * Anything else in the address is dropped.
+ */
+export type LoginSearch = {loggedOut?: true};
+
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/login',
+  validateSearch: (search: Record<string, unknown>): LoginSearch => {
+    const valid: LoginSearch = {};
+    if (search.loggedOut === true) {
+      valid.loggedOut = true;
+    }
+    return valid;
+  },
   component: LoginPage,
 });
 
@@ -78,8 +91,10 @@ export function createAppRouter(context: RouterContext, history?: RouterHistory)
   return createRouter({routeTree, context, history});
 }
 
+export type AppRouter = ReturnType<typeof createAppRouter>;
+
 declare module '@tanstack/react-router' {
   interface Register {
-    router: ReturnType<typeof createAppRouter>;
+    router: AppRouter;
   }
 }
