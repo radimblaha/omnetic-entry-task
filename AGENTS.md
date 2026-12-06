@@ -52,7 +52,7 @@ There is no pre-commit hook or CI, so run the checks yourself. Code generated or
 
 - Commits, documentation and pull requests are written in English.
 - Decisions and open questions are tracked in [docs/decisions.md](./docs/decisions.md). Follow the decided ones.
-- **Keep the [Architecture section of README.md](./README.md#architecture) up to date.** A change to the architecture, the backend's directories, the database schema, the API endpoints, authentication or todo key generation updates it in the same pull request. Keep it at the level of principles: what is built and how the parts fit, not exact rules, values or formats (those live in the code, the OpenAPI schema and the tests), and not the reasons (those stay in the decision log, linked by ADR number).
+- **Keep the [Architecture section of README.md](./README.md#architecture) up to date.** A change to the architecture, the backend's directories, the database schema, the API endpoints, authentication or todo key generation updates it in the same pull request. Keep it at the level of principles: what is built and how the parts fit, not exact rules, values or formats (those live in the code, the OpenAPI schema and the tests), and not the reasons (those stay in the decision log, linked by ADR number), except where a reader would otherwise stop and wonder, as with the `todo_counters` table.
 - **Always cite the source** of anything taken from outside the repository (quotes, numbers, benchmarks, claims from documentation, articles or other websites): link it right where it is used. Only cite what you have actually read, and if a claim is your own reasoning or untested, say so.
 
 ## Sensitive data

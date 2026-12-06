@@ -107,6 +107,9 @@ Each user's todos are numbered `ZEN00001`, `ZEN00002`, … in their own sequence
 - **The database stores the number,** the key is built on read from the configured prefix and digits (`config/packages/todo_keys.yaml`).
 - **The next number** comes from a per-user counter row: one `UPDATE … SET last_number = last_number + 1 … RETURNING` in the same transaction as the insert. The row lock makes parallel requests for the same user wait for each other, so no number is given twice; a unique index on `(user_id, number)` backs it up. No sequence, trigger or autoincrement ([analysis 03](./docs/analysis/03-key-generation-under-concurrency.md)).
 - **Numbers are never reused:** deletes are soft and the counter never goes back ([ADR-024]).
+- **Why the `todo_counters` table:**
+  - **Why a counter at all:** taking `MAX(number) + 1` from `todos` gave 1,697 to 1,823 duplicate numbers out of 2,000 in a test with 20 parallel workers ([ADR-009]). It would also reuse the number of the newest todo after it is deleted. The counter row is what parallel requests lock and wait on, and it never goes back.
+  - **Why not a column on `users`:** the logged-in `User` entity is loaded on every request, so its copy of the counter would be out of date as soon as the `UPDATE` ran, and one line of code that set it in PHP would write the old value back. The application never loads the counter's own table, so this cannot happen ([ADR-032]).
 - **Limits:** when the configured digits are used up, creating a todo fails with 409. Invalid settings, or digits too few for numbers already given out, stop the backend at start ([ADR-013]).
 
 ### Database
