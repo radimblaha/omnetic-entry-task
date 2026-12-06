@@ -6,7 +6,7 @@ A full-stack todo app built as the Omnetic entry task.
 
 ## Status
 
-Work in progress, built in phases: [docs/plan.md](./docs/plan.md).
+Everything the assignment asks for is implemented. The last phase, finishing, is in progress: [docs/plan.md](./docs/plan.md).
 
 ## Running it
 
@@ -33,6 +33,20 @@ Notes:
 
 - **The backend runs in Symfony's `dev` environment, with debug on.** Error responses then carry the exception message in `detail`, which can include SQL errors and other internals. It is meant for local development only.
 - **On a Linux host, `composer install` runs as root inside the container.** `backend/vendor/` and the PHP tools' cache files then belong to root on the host, and `backend/var/` to the container's `www-data` user (UID 33). Removing them from the host needs `sudo`, or running the removal inside the container (`docker compose exec php rm -rf vendor`). Not checked with Docker Desktop on macOS or Windows, which shares files with the container differently.
+
+### Running in `prod`
+
+The backend runs in `dev` by default (ADR-015). To run it in Symfony's `prod` environment, with debug off and no internals in error responses, set `APP_ENV` when starting the stack:
+
+```bash
+APP_ENV=prod docker compose up
+```
+
+In `prod`, Symfony does not rebuild its cache when the code or the configuration changes. After a change, clear it:
+
+```bash
+docker compose exec php bin/console cache:clear
+```
 
 ## OpenAPI schema
 
