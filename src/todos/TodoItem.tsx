@@ -9,7 +9,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../components/DropdownMenu';
-import {MoreIcon} from '../components/icons';
 import {cx, focusRing, todoKeyClass} from '../components/styles';
 
 type TodoItemProps = {
@@ -90,13 +89,14 @@ export function TodoItem({todo, busy = false, onToggle, onDelete}: TodoItemProps
             aria-label={t('todo.moreActions', {title: todo.title})}
             // Lets the list find a row's button to give focus to after a delete.
             data-todo-actions={todo.key}
-            // The prototype's `.more`: 34 × 22px around an 18px `⋮`.
+            // The prototype's `.more`: an 18px `⋮` character with `line-height: 1` and
+            // `padding: 2px 8px`. The character, not an icon, so the dots have its size and shape.
             className={cx(
-              'shrink-0 rounded-md px-[9px] py-[3px] text-text-secondary hover:bg-fill-gray data-[state=open]:bg-fill-gray',
+              'shrink-0 rounded-md px-2 py-0.5 text-[18px] leading-none text-text-secondary hover:bg-fill-gray data-[state=open]:bg-fill-gray',
               focusRing
             )}
           >
-            <MoreIcon />
+            <span aria-hidden="true">⋮</span>
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
