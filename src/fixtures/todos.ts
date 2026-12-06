@@ -1,9 +1,6 @@
 // Static data for laying out the pages before they talk to the API. The todos are the
-// prototype's, with the times the API adds (ADR-031). Replaced by API calls in phases 2 and 3.
+// prototype's, with the times the API adds (ADR-031). Replaced by API calls in phase 3.
 import type {Todo} from '../api/types';
-
-/** The logged-in user's username (ADR-022): "Hello anette.black!", initials "AB". */
-export const fixtureUsername = 'anette.black';
 
 const LOREM =
   'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nam in tortor at purus pulvinar porta. Suspendisse eu ultrices neque, sed laoreet ante.';

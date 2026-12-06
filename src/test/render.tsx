@@ -1,6 +1,6 @@
 // Rendering helpers for tests that need the router.
 import type {ReactNode} from 'react';
-import {render} from '@testing-library/react';
+import {render, screen, within} from '@testing-library/react';
 import {
   RouterProvider,
   createMemoryHistory,
@@ -22,6 +22,14 @@ export function renderApp(path: string, {api = loggedInAs()}: {api?: MockRoutes}
   queryClient.setDefaultOptions({queries: {retry: false}});
   render(<AppProviders queryClient={queryClient} router={router} />);
   return router;
+}
+
+/**
+ * The error toast, found in the notifications region: Radix also copies its text into a hidden
+ * live region, and a page can have list items of its own.
+ */
+export function findToast() {
+  return within(screen.getByRole('region', {name: /^Notifications/})).findByRole('listitem');
 }
 
 /** One component on a page of its own, for components with links or navigation. */

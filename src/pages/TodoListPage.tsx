@@ -2,11 +2,12 @@ import {useRef, useState} from 'react';
 import {Link} from '@tanstack/react-router';
 import {useTranslation} from 'react-i18next';
 import type {Todo} from '../api/types';
+import {useCurrentUser} from '../auth/useCurrentUser';
 import {buttonClassName} from '../components/Button';
 import {Card} from '../components/Card';
 import {AddIcon} from '../components/icons';
 import {cx, pageHeading} from '../components/styles';
-import {fixtureTodos, fixtureUsername, toggleFixtureTodo} from '../fixtures/todos';
+import {fixtureTodos, toggleFixtureTodo} from '../fixtures/todos';
 import {DeleteTodoDialog} from '../todos/DeleteTodoDialog';
 import {TodoList} from '../todos/TodoList';
 import {formatLongDate} from '../utils/formatDate';
@@ -18,6 +19,7 @@ import {PageTitle} from './PageTitle';
  */
 export function TodoListPage() {
   const {t} = useTranslation();
+  const {username} = useCurrentUser();
   const [todos, setTodos] = useState(fixtureTodos);
   const [deleting, setDeleting] = useState<Todo | null>(null);
   // Today, taken once: rendering must not depend on the clock.
@@ -57,7 +59,7 @@ export function TodoListPage() {
       {/* The prototype's `.head`; its button keeps its width on narrow screens. */}
       <div className="mb-4 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className={pageHeading}>{t('todoList.greeting', {username: fixtureUsername})}</h1>
+          <h1 className={pageHeading}>{t('todoList.greeting', {username})}</h1>
           <p className="text-small text-text-tertiary">{today}</p>
         </div>
         <Link ref={addLink} to="/new" className={cx(buttonClassName(), 'shrink-0')}>

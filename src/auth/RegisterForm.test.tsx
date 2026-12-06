@@ -7,7 +7,7 @@ import {
   type MockRoute,
   type MockRoutes,
 } from '../test/apiMock';
-import {renderApp} from '../test/render';
+import {findToast, renderApp} from '../test/render';
 import {RegisterForm} from './RegisterForm';
 import {meQueryKey} from './session';
 
@@ -132,7 +132,7 @@ test.each<[string, MockRoute, string]>([
 
   submit('mia.k', 'correct horse battery');
 
-  expect(await screen.findByRole('listitem')).toHaveTextContent(message);
+  expect(await findToast()).toHaveTextContent(message);
   expect(router.state.location.pathname).toBe('/register');
 });
 
@@ -143,7 +143,7 @@ test('registering logs in and opens the list', async () => {
   submit('mia.k', 'correct horse battery');
 
   await waitFor(() => expect(router.state.location.pathname).toBe('/'));
-  expect(await screen.findByRole('heading', {level: 1})).toHaveTextContent(/^Hello/);
+  expect(await screen.findByRole('heading', {level: 1})).toHaveTextContent('Hello mia.k!');
   expect(router.options.context.queryClient.getQueryData(meQueryKey)).toEqual(mia);
   expect(requestsTo('GET /api/me')).toHaveLength(meRequests);
 });

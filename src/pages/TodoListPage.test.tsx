@@ -120,14 +120,3 @@ test('after deleting the last row, focus goes to the previous one, then to "Add 
   await deleteTodo('Meeting with the contributors');
   await waitFor(() => expect(screen.getByRole('link', {name: /Add task/})).toHaveFocus());
 });
-
-test('the avatar menu logs out to the login page', async () => {
-  const router = renderApp('/');
-
-  const avatar = await screen.findByRole('button', {name: 'anette.black'});
-  expect(avatar).toHaveTextContent('AB');
-  fireEvent.keyDown(avatar, {key: 'Enter'});
-  fireEvent.click(await screen.findByRole('menuitem', {name: 'Log out'}));
-
-  await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
-});

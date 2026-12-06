@@ -7,7 +7,7 @@ import {
   type MockRoute,
   type MockRoutes,
 } from '../test/apiMock';
-import {renderApp} from '../test/render';
+import {findToast, renderApp} from '../test/render';
 import {LoginForm} from './LoginForm';
 import {meQueryKey} from './session';
 
@@ -29,11 +29,6 @@ function submit(username: string, password: string) {
   fireEvent.change(usernameField(), {target: {value: username}});
   fireEvent.change(passwordField(), {target: {value: password}});
   fireEvent.click(screen.getByRole('button', {name: 'Log in'}));
-}
-
-/** Radix copies a toast's text into a hidden live region too, so look inside the toast. */
-async function findToast() {
-  return screen.findByRole('listitem');
 }
 
 test('an empty form shows "The field is mandatory" under both fields and sends nothing', async () => {
@@ -134,7 +129,7 @@ test('logging in opens the list with the user, without asking for it again', asy
   submit('mia.k', 'the right password');
 
   await waitFor(() => expect(router.state.location.pathname).toBe('/'));
-  expect(await screen.findByRole('heading', {level: 1})).toHaveTextContent(/^Hello/);
+  expect(await screen.findByRole('heading', {level: 1})).toHaveTextContent('Hello mia.k!');
   expect(router.options.context.queryClient.getQueryData(meQueryKey)).toEqual(mia);
   expect(requestsTo('GET /api/me')).toHaveLength(meRequests);
 });

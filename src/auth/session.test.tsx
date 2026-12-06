@@ -8,7 +8,7 @@ import {endSession, meQueryKey} from './session';
 async function renderLoggedIn() {
   const api = {...loggedInAs({username: 'mia.k'})};
   const router = renderApp('/', {api});
-  expect(await screen.findByRole('heading', {level: 1})).toHaveTextContent('Hello');
+  expect(await screen.findByRole('heading', {level: 1})).toHaveTextContent('Hello mia.k!');
   const {queryClient} = router.options.context;
   return {api, router, queryClient};
 }
