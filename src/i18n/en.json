@@ -64,5 +64,9 @@
   "startup.retry": "Try again",
   "error.network": "We couldn't reach Zentask. Check your connection and try again.",
   "error.generic": "Something went wrong. Please try again.",
-  "validation.mandatory": "The field is mandatory"
+  "validation.mandatory": "The field is mandatory",
+  "validation.usernameLength": "Use 3 to 32 characters.",
+  "validation.usernameCharacters": "Use only lowercase letters a–z, digits and . _ -, starting and ending with a letter or digit.",
+  "validation.passwordTooShort": "Use at least 15 characters.",
+  "validation.passwordTooLong": "Use at most 128 characters."
 }
