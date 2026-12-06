@@ -18,7 +18,9 @@ Requirements: Docker with Compose, and Node.js `^20.19.0 || >=22.0.0`.
    docker compose up
    ```
 
-   The first start installs the PHP dependencies, which takes a few minutes. The API is ready when the `php` service is healthy, on `http://localhost:8000`.
+   The first start downloads the images and installs the PHP dependencies. The API is ready when the `php` service is healthy, on `http://localhost:8000`.
+
+   **Measured on a clean machine** (2026-12-06, commit `c18c136`): a fresh clone, on Linux with no Docker images and no build cache, answered `GET /api/me` with 401 **54 seconds** after `docker compose up`; the assignment's limit is 5 minutes. The time includes downloading the images and the PHP packages, so it depends on the network (not measured separately). In the same run, `npm install` and the frontend and backend checks passed, and so did the app's main flows in a browser against that backend.
 
 2. In another terminal, start the frontend:
 
