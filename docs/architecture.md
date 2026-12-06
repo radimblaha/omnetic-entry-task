@@ -1,99 +1,51 @@
 # Architecture
 
-How Zentask is built today. It describes the current state; the reasons behind each choice are in the [decision log](./decisions.md), linked as `ADR-0xx`. Keep this document in step with the code: a change to the structure, the database schema or the API updates it in the same pull request.
+How Zentask is built today, at the level of principles. The reasons behind each choice are in the [decision log](./decisions.md), linked as `ADR-0xx`; exact rules and formats are in the code, the OpenAPI schema and the tests.
 
 ## Overview
 
-A React single-page app talks to a Symfony JSON API over one origin; the API stores everything in PostgreSQL. The backend starts with `docker compose up`; the frontend runs on the Vite dev server, which forwards `/api` to the backend ([ADR-003], [ADR-010]).
+A React single-page app talks to a Symfony JSON API; the API keeps all data, sessions included, in PostgreSQL ([ADR-002], [ADR-009]).
 
 ```mermaid
 flowchart LR
-  B[Browser] -->|":5173 pages, /api"| V[Vite dev server<br/>React app]
-  V -->|"/api, Host kept"| N[nginx :8000]
-  N -->|FastCGI| P[PHP-FPM<br/>Symfony 8.2]
-  P --> D[(PostgreSQL 18)]
+  B[Browser] -->|"pages, /api"| V[Vite dev server<br/>React app]
+  V -->|"/api proxy"| N[nginx]
+  N -->|FastCGI| P[PHP-FPM<br/>Symfony]
+  P --> D[(PostgreSQL)]
 ```
 
-- **One origin for the browser.** The Vite proxy forwards `/api` to `http://localhost:8000` without `changeOrigin`, so Symfony sees `Host: localhost:5173`, the same origin as the page. The session cookie and the CSRF check rely on it ([ADR-018], [ADR-028]).
-- **No server-side rendering.** The backend serves only `/api/…`; the frontend is static files in production (`npm run build`).
-
-## Repository layout
-
-| Path                                  | Contents                                                                                              |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `docker-compose.yml`                  | The three backend services                                                                            |
-| `backend/`                            | Symfony application ([ADR-002], [ADR-033]); its `Dockerfile` and `docker/` (entrypoint, nginx config) |
-| `src/`                                | React frontend ([ADR-003])                                                                            |
-| `prototype/index.html`                | The design the UI matches ([ADR-008])                                                                 |
-| `docs/decisions.md`, `docs/analysis/` | Decision log and the analyses behind it                                                               |
-
-## Runtime
-
-| Service    | Image                                | Role                                                                                    |
-| ---------- | ------------------------------------ | --------------------------------------------------------------------------------------- |
-| `database` | `postgres:18-alpine`                 | Data and sessions; port not published; healthcheck with `pg_isready`                    |
-| `php`      | `php:8.5-fpm-bookworm` + `pdo_pgsql` | Symfony on PHP-FPM; `backend/` mounted at `/app`, so code changes apply without a build |
-| `nginx`    | `nginx:1.30-alpine`                  | Port 8000; sends every request that is not a file in `public/` to `index.php`           |
-
-Start order: `database` healthy → `php` entrypoint → `php` healthy (FPM listens on 9000) → `nginx`. The entrypoint (`backend/docker/entrypoint.sh`), on every start:
-
-1. `composer install`: the mount hides anything installed in the image, so dependencies are installed at start.
-2. `doctrine:migrations:migrate`.
-3. `app:todo-keys:check`: stops the container if the configured key digits cannot show numbers already given out ([ADR-013]).
-4. Gives `var/` to `www-data`, then starts PHP-FPM.
-
-`APP_ENV` is `dev` by default; `APP_ENV=prod docker compose up` runs `prod`, where a code or configuration change needs `bin/console cache:clear` ([ADR-015], [README](../README.md#running-in-prod)).
+- **One origin.** The frontend's dev server forwards `/api` to the backend and keeps the `Host` header, so the browser and Symfony see the same origin. The session cookie and the CSRF check depend on it ([ADR-018], [ADR-028]).
+- **Backend in Docker.** `docker compose up` starts PostgreSQL, PHP-FPM and nginx; the PHP container installs dependencies, runs migrations and checks the key settings at start. The code is mounted, so changes apply without a rebuild. `dev` by default, `prod` by switching `APP_ENV` ([ADR-010], [ADR-015]).
+- **Repository:** `backend/` holds the API, the frontend stays in the root (`src/`) ([ADR-003]).
 
 ## Backend
 
-### Structure (`backend/src/`)
+Own Symfony controllers with request and response DTOs; Doctrine for the entities; the OpenAPI schema generated from the code ([ADR-011], [ADR-033]).
 
-| Directory        | Contents                                                                                                                                                |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Controller/`    | `AuthController` (register, login, logout, me) and `TodoController` (CRUD); OpenAPI attributes on each action ([ADR-011])                               |
-| `Dto/`           | Request bodies with their validation rules (`RegisterRequest`, `CreateTodoRequest`, `UpdateTodoRequest`) and responses (`UserResponse`, `TodoResponse`) |
-| `Entity/`        | `User`, `Todo`, `TodoCounter` (Doctrine)                                                                                                                |
-| `Repository/`    | `TodoRepository`: the only place todos are read, always for one user and without deleted ones                                                           |
-| `Todo/`          | `TodoCreator` (key numbers from the counter), `KeyLimitReachedHttpException`                                                                            |
-| `TodoKey/`       | `TodoKeyFormat` (number ⇄ key), the configuration check at container build and its exception                                                            |
-| `EventListener/` | The request checks and the error format, below                                                                                                          |
-| `Security/`      | `LoginFailureHandler`: 401 or 429 as Problem Details                                                                                                    |
-| `Http/`          | `ApiPath` (is the request for the API, on the decoded path) and `HasPublicDetail` (an exception whose message the client may see)                       |
-| `Command/`       | `app:todo-keys:check`                                                                                                                                   |
-| `Migrations/`    | Doctrine migrations                                                                                                                                     |
+- **Before a controller runs,** every API request passes the same checks: a state-changing request must come from the app's own origin (CSRF, 403) and carry JSON (415); a login older than 30 days is ended; then the firewall loads the user from the session ([ADR-028], [ADR-031], [ADR-018]).
+- **Every error** leaves the API as Problem Details (RFC 9457), from one exception listener ([ADR-031]).
+- **Todos are read only through `TodoRepository`,** which always filters by the logged-in user and leaves out deleted todos. Another user's todo is indistinguishable from one that does not exist ([ADR-024], [ADR-032]).
 
-### Request pipeline
+### Authentication
 
-Every request to `/api/…` passes these steps in order (`kernel.request` priorities in brackets):
-
-1. **Router** (32): matches the route on the percent-decoded path.
-2. **`SameOriginListener`** (16): CSRF check for every `POST`, `PUT`, `PATCH` and `DELETE`, login and logout included: Symfony's stateless same-origin check of `Sec-Fetch-Site`, `Origin` and `Referer`, plus a refused `Origin: null`. Fails with 403 ([ADR-028]).
-3. **`JsonRequestListener`** (15): a `POST`, `PUT` or `PATCH` must have a JSON `Content-Type`, otherwise 415 ([ADR-031]).
-4. **`LoginAgeListener`** (9): ends a session whose login is older than 30 days, so the request continues without a user ([ADR-018]).
-5. **Firewall** (8): loads the user from the session; `json_login` handles `POST /api/login` with `login_throttling` ([ADR-030], [ADR-019]).
-6. **Controller**: `#[IsGranted('IS_AUTHENTICATED')]` on everything except register and login; bodies through `#[MapRequestPayload]` (invalid JSON 400, invalid fields 422).
-7. **Errors**: `ProblemDetailsListener` turns every exception into Problem Details ([API: errors](#errors)).
-
-### Authentication and session
-
-- **Passwords:** `sodium` hasher, Argon2id ([ADR-029]).
-- **Register** creates the user and its `todo_counters` row in one transaction, then logs the user in with `Security::login()` ([ADR-019]).
-- **Login** is Symfony's `json_login`; the session ID is renewed on login and registration. **Logout** is the firewall's logout; `LogoutListener` answers 204 ([ADR-030]).
-- **Session:** PHP session in the `sessions` table (`PdoSessionHandler`, [ADR-020]). The cookie (`PHPSESSID`) is `HttpOnly`, `SameSite=Strict`, `Secure` over HTTPS, and lasts 30 days, as does the stored session. The login time is kept in the session (`zentask_logged_in_at`) and enforced by `LoginAgeListener` ([ADR-018]).
-- **Attempt limits:** login 5 failed attempts per minute per username and IP, 25 per IP (`login_throttling`); registration 10 per hour per IP (`#[RateLimit('registration')]`). Over a limit: 429 with `Retry-After` ([ADR-019]).
+- **Cookie session, server-side.** A login creates a PHP session stored in PostgreSQL; the browser holds only the session cookie (`HttpOnly`, `SameSite=Strict`, `Secure` over HTTPS) ([ADR-018], [ADR-020]).
+- **Login** uses Symfony's `json_login`, **logout** the firewall's logout, which deletes the session on the server. **Registration** creates the user and logs them in at once. Both renew the session ID ([ADR-019], [ADR-030]).
+- **A login lasts 30 days** from the moment it happened, enforced by the server from the login time kept in the session, not by the cookie's expiry. No inactivity timeout ([ADR-018]).
+- **Protection:** passwords hashed with Argon2id ([ADR-029]); one generic answer for a wrong username or password; attempt limits for login and registration per IP ([ADR-019]); CSRF through Symfony's stateless same-origin check plus the `SameSite=Strict` cookie ([ADR-028]).
+- **The frontend** asks `GET /api/me` when it starts. A 401 there shows the login page; a 401 later, in the running app, means the session ended, and the app returns to the login page with "You've been logged out" ([ADR-018]).
 
 ### Todo keys
 
-A todo stores its per-user `number`; the key (`ZEN00001`) is built on read from `todo_key.prefix` and `todo_key.digits` in `config/packages/todo_keys.yaml` ([ADR-012], [ADR-014]).
+Each user's todos are numbered `ZEN00001`, `ZEN00002`, … in their own sequence, generated in application code ([ADR-009], [ADR-012], [ADR-013], [ADR-014]).
 
-- **Next number:** `TodoCreator` runs `UPDATE todo_counters SET last_number = last_number + 1 WHERE user_id = :user AND last_number < :max RETURNING last_number` and inserts the todo in the same transaction. The row lock serializes concurrent creates; no sequence, trigger or autoincrement is involved ([ADR-009], [analysis 03](./analysis/03-key-generation-under-concurrency.md)).
-- **Never reused:** deletes are soft and the counter never goes back ([ADR-024]).
-- **Limit:** at `10^digits − 1` the update matches no row and the API answers 409 ([ADR-013]).
-- **Configuration checks:** invalid settings stop the container build (`TodoKeyConfigurationPass`); digits too small for numbers already given out stop the start (`app:todo-keys:check`) ([ADR-013]).
+- **The database stores the number,** the key is built on read from the configured prefix and digits (`config/packages/todo_keys.yaml`).
+- **The next number** comes from a per-user counter row: one `UPDATE … SET last_number = last_number + 1 … RETURNING` in the same transaction as the insert. The row lock makes parallel requests for the same user wait for each other, so no number is given twice; a unique index on `(user_id, number)` backs it up. No sequence, trigger or autoincrement ([analysis 03](./analysis/03-key-generation-under-concurrency.md)).
+- **Numbers are never reused:** deletes are soft and the counter never goes back ([ADR-024]).
+- **Limits:** when the configured digits are used up, creating a todo fails with 409. Invalid settings, or digits too few for numbers already given out, stop the backend at start ([ADR-013]).
 
 ## Database
 
-PostgreSQL 18, schema from Doctrine migrations ([ADR-009], [ADR-032]).
+PostgreSQL, schema from Doctrine migrations ([ADR-032]).
 
 ```mermaid
 erDiagram
@@ -101,160 +53,84 @@ erDiagram
   users ||--o{ todos : owns
 
   users {
-    uuid id PK "UUIDv7, generated in PHP"
-    varchar(32) username UK
-    varchar(255) password "Argon2id hash"
+    uuid id PK
+    varchar username UK
+    varchar password "hash"
     timestamptz created_at
   }
   todo_counters {
-    uuid user_id PK,FK "ON DELETE CASCADE"
-    int last_number "last number given out, starts at 0"
+    uuid user_id PK,FK
+    int last_number "last number given out"
   }
   todos {
-    uuid id PK "UUIDv7, generated in PHP"
-    uuid user_id FK "ON DELETE CASCADE"
-    int number "UNIQUE (user_id, number), deleted rows included"
-    varchar(255) title
+    uuid id PK
+    uuid user_id FK
+    int number "unique per user"
+    varchar title
     text description "nullable"
-    timestamptz completed_at "nullable; completed = NOT NULL"
+    timestamptz completed_at "nullable; completed when set"
     timestamptz deleted_at "nullable; soft delete"
     timestamptz created_at
     timestamptz updated_at
   }
   sessions {
-    varchar(128) sess_id PK
+    varchar sess_id PK
     bytea sess_data
-    int sess_lifetime "indexed"
+    int sess_lifetime
     int sess_time
   }
 ```
 
-- `sessions` is the table of Symfony's `PdoSessionHandler`; it has no foreign key to `users`.
-- `todo_counters` is changed only with SQL; the application never loads its entity.
-- Times are stored with time zone, in whole seconds, and returned in UTC.
-- Description length (5,000) is checked by the application, not the column ([ADR-023]).
+- Primary keys are UUIDv7 generated in PHP; they never leave the backend, the API identifies todos by their key.
+- `sessions` belongs to Symfony's session handler and is not linked to `users`.
 
 ## API
 
-JSON over HTTP under `/api`, cookie session, errors as Problem Details ([ADR-031]). The complete, generated schema is served by the running backend: Swagger UI at `http://localhost:8000/api/doc`, JSON at `/api/doc.json` ([ADR-011]).
+REST over JSON under `/api`, authenticated by the session cookie ([ADR-031]). The complete reference is the OpenAPI schema served by the running backend: Swagger UI at `/api/doc`, JSON at `/api/doc.json` ([ADR-011]).
 
-### Endpoints
+| Method and path           | Purpose                                 | Success              |
+| ------------------------- | --------------------------------------- | -------------------- |
+| `POST /api/register`      | Create an account and log in            | 201 user             |
+| `POST /api/login`         | Log in                                  | 200 user             |
+| `POST /api/logout`        | Log out                                 | 204                  |
+| `GET /api/me`             | The logged-in user                      | 200 user             |
+| `GET /api/todos`          | All of the user's todos                 | 200 array of todos   |
+| `POST /api/todos`         | Create a todo                           | 201 todo, `Location` |
+| `GET /api/todos/{key}`    | One todo                                | 200 todo             |
+| `PATCH /api/todos/{key}`  | Change title, description or completion | 200 todo             |
+| `DELETE /api/todos/{key}` | Delete a todo                           | 204                  |
 
-| Method and path           | Auth | Body                                     | Success              | Errors                                       |
-| ------------------------- | ---- | ---------------------------------------- | -------------------- | -------------------------------------------- |
-| `POST /api/register`      | no   | `{username, password}`                   | 201 user, logged in  | 400, 403, 415, 422, 429                      |
-| `POST /api/login`         | no   | `{username, password}`                   | 200 user             | 400, 401 (one generic answer), 403, 415, 429 |
-| `POST /api/logout`        | —    | none                                     | 204                  | 403                                          |
-| `GET /api/me`             | yes  |                                          | 200 user             | 401                                          |
-| `GET /api/todos`          | yes  |                                          | 200 array of todos   | 401                                          |
-| `POST /api/todos`         | yes  | `{title, description?}`                  | 201 todo, `Location` | 400, 401, 403, 409 key limit, 415, 422       |
-| `GET /api/todos/{key}`    | yes  |                                          | 200 todo             | 401, 404                                     |
-| `PATCH /api/todos/{key}`  | yes  | any of `{title, description, completed}` | 200 todo             | 400, 401, 403, 404, 415, 422                 |
-| `DELETE /api/todos/{key}` | yes  |                                          | 204                  | 401, 403, 404                                |
-
-### Resources
-
-- **User:** `{"username": "anette.black"}`.
-- **Todo:** `{"key": "ZEN00001", "title": "…", "description": "…" | null, "completed": false, "completedAt": "2026-12-06T10:15:00Z" | null, "createdAt": "2026-12-06T10:00:00Z"}`. No internal ID and no owner.
-- **The list** is a plain array of all the user's todos that are not deleted, without pagination and in no defined order; the frontend groups and orders them ([ADR-025]).
-
-### Rules
-
-- **Keys:** only the canonical form matches (`^ZEN\d{5}$` with the defaults, case-sensitive). Another user's todo, a deleted todo and any other form all answer the same 404.
-- **`PATCH`** changes only the fields sent. `description: null`, `""` or spaces clear it; `title: null` is 422; `completed: true` sets `completedAt` to now unless already set, `false` clears it. `{}` changes nothing.
-- **Unknown fields** are ignored.
-- **Validation** ([ADR-021], [ADR-023]):
-  - username: trimmed, 3–32 characters `a–z 0–9 . _ -`, starting and ending with a letter or digit, unique;
-  - password: 15–128 Unicode code points, NFC, never trimmed;
-  - title: trimmed, required, one line, at most 255 characters;
-  - description: trimmed, optional, at most 5,000 characters;
-  - title and description refuse the NUL character.
-- **Client requirements:** state-changing requests need an `Origin` (or `Referer`) of the API's own origin, and those with a body need `Content-Type: application/json` ([ADR-028]). Browsers send `Origin` themselves; `curl` and tests must add it.
-
-### Errors
-
-Every error is `application/problem+json` (RFC 9457):
-
-```json
-{
-  "type": "about:blank",
-  "title": "Unprocessable Content",
-  "status": 422,
-  "errors": [{"detail": "The field is mandatory", "pointer": "#/title"}]
-}
-```
-
-- `type` is always `about:blank` and `title` the HTTP status phrase.
-- **Field errors** are a 422 with `errors`: one `{detail, pointer}` per field, for the first rule it breaks. The messages are the frontend's own copy word for word; a value of the wrong JSON type gets Symfony's "This value should be of type string."
-- **`detail`** is sent only for the key limit (409) outside `dev`; in `dev` every exception message is included.
-- **429** carries `Retry-After` in seconds.
+- **Resources:** a user is `{username}`; a todo is `{key, title, description, completed, completedAt, createdAt}`. The list is unpaginated; the frontend groups and orders it ([ADR-025]).
+- **`PATCH`** changes only the fields it sends ([ADR-031]).
+- **Errors** are Problem Details; validation errors are a 422 with one message per field, which the frontend shows under that field ([ADR-026]). Other notable answers: 401 without a session, 404 for a todo the user cannot see, 409 when no key is left, 429 over an attempt limit.
 
 ## Frontend
 
-React 19 with the React Compiler, Vite, TypeScript ([ADR-003]).
+React 19 with the React Compiler, Vite and TypeScript, matching the prototype ([ADR-008]).
 
-### Structure (`src/`)
+| Directory     | Contents                                                               |
+| ------------- | ---------------------------------------------------------------------- |
+| `api/`        | The `fetch` client, error types and hand-written API types ([ADR-034]) |
+| `auth/`       | Login, registration and the session                                    |
+| `todos/`      | The list, the todo form, queries and mutations                         |
+| `pages/`      | One component per route, layouts                                       |
+| `components/` | Shared building blocks ([ADR-017])                                     |
+| `theme/`      | Design tokens from the prototype for Tailwind ([ADR-004])              |
+| `i18n/`       | All UI texts ([ADR-035])                                               |
 
-| Directory     | Contents                                                                                                               |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `api/`        | `fetch` client, `ApiError` / `NetworkError`, Problem Details parsing, hand-written API types ([ADR-034]), query client |
-| `auth/`       | Login and registration forms with their Zod schemas, the session (`GET /api/me`) and the post-login redirect           |
-| `todos/`      | List, item, form, delete dialog, grouping and ordering (`groupTodos`), queries and mutations                           |
-| `pages/`      | One component per route, the two layouts, the user menu, error and not-found pages                                     |
-| `components/` | Building blocks: Button, fields, Checkbox, Card, Avatar, DropdownMenu, ConfirmDialog, Toast, EmptyState ([ADR-017])    |
-| `theme/`      | Design tokens from the prototype and the Tailwind config ([ADR-004])                                                   |
-| `i18n/`       | i18next with all UI texts in `en.json` ([ADR-035])                                                                     |
-| `router.tsx`  | The route tree                                                                                                         |
-
-### Routes
-
-TanStack Router ([ADR-016]):
-
-| Path               | Page         | Access                                                                |
-| ------------------ | ------------ | --------------------------------------------------------------------- |
-| `/login`           | Login        | Logged out; a logged-in user goes to `/`. `?loggedOut`, `?redirect=…` |
-| `/register`        | Registration | Logged out                                                            |
-| `/`                | Todo list    | Logged in                                                             |
-| `/new`             | New todo     | Logged in                                                             |
-| `/todos/$key`      | Detail       | Logged in; 404 shows the not-found card                               |
-| `/todos/$key/edit` | Edit         | Logged in; 404 shows the not-found card                               |
-
-- The protected routes share a parent whose `beforeLoad` asks `GET /api/me`. A 401 redirects to `/login?redirect=…`; a network error or 5xx shows the start-up error page ([ADR-026]).
-- The todo pages load their data in the route `loader`, so they render with it. Unknown paths show the not-found page.
-
-### Server state
-
-TanStack Query holds all server data ([ADR-005]):
-
-| Query key                  | Request                | Kept                   |
-| -------------------------- | ---------------------- | ---------------------- |
-| `['me']`                   | `GET /api/me`          | Until the session ends |
-| `['todos', 'list']`        | `GET /api/todos`       | `staleTime` 10 s       |
-| `['todos', 'detail', key]` | `GET /api/todos/{key}` | `staleTime` 10 s       |
-
-- **Mutations** write the returned todo into the detail and the list cache, then mark the list stale. They wait for the API: the row is busy until it answers, so there are no optimistic updates. An answer that arrives after the logged-in user has changed is dropped.
-- **Retries:** only after a network error or a 5xx; the page loaders and `me` never retry.
-- **Session end:** a 401 while a user is cached clears the cache and opens `/login?loggedOut`, which says "You've been logged out" ([ADR-018]).
-- **Errors:** field errors under the field, everything else in a toast with the frontend's own text by status. A failed background refetch of a shown page toasts too ([ADR-026]).
-
-### Forms and UI
-
-- **Forms:** React Hook Form with Zod schemas that mirror the backend rules; server field errors map onto the fields by `pointer` ([ADR-027]). The three form components opt out of the React Compiler with `"use no memo"` ([ADR-027]).
-- **Leaving a changed form** asks first, through the router's `useBlocker` ([ADR-026]).
-- **Styling:** Tailwind with the prototype's tokens ([ADR-004]). Own components, with Radix for the dropdown menu, the confirm dialog and toasts ([ADR-017]).
-- **Behaviour:** delete asks for confirmation ([ADR-024]); edit is also in the quick actions menu ([ADR-006]); the top bar shows the username ([ADR-022]).
+- **Routes** (TanStack Router, [ADR-016]): `/login`, `/register`, `/` (list), `/new`, `/todos/$key`, `/todos/$key/edit`. The logged-in routes share a parent that checks the session; todo pages load their data before they render.
+- **Server state** lives in TanStack Query ([ADR-005]). Changes wait for the API's answer and then update the cache; there are no optimistic updates.
+- **Forms** use React Hook Form with Zod schemas that mirror the backend's rules; field errors from either side show under the field, other errors in a toast, and leaving a changed form asks first ([ADR-026], [ADR-027]).
+- **UI:** own Tailwind components, Radix for the menu, the dialog and toasts ([ADR-004], [ADR-017]).
 
 ## Quality
 
-- **Frontend:** ESLint, Prettier, `tsc`, and Jest with Testing Library, tests next to the code.
-- **Backend:** PHP CS Fixer, PHPStan ([ADR-036]), and PHPUnit in `backend/tests/` against its own database `zentask_test`. The tests cover the API end to end (`tests/Api/`), including a concurrency test that creates todos from parallel processes.
-- **Commands:** [README, Checks](../README.md#checks).
+ESLint, Prettier, TypeScript and Jest for the frontend; PHP CS Fixer, PHPStan ([ADR-036]) and PHPUnit for the backend, whose tests cover the API end to end, parallel todo creation included. Commands: [README, Checks](../README.md#checks).
 
 [ADR-002]: ./decisions.md#adr-002-backend-in-php-and-symfony
 [ADR-003]: ./decisions.md#adr-003-repository-structure-backend-in-backend-frontend-stays-in-the-root
 [ADR-004]: ./decisions.md#adr-004-styling-with-tailwind-css
 [ADR-005]: ./decisions.md#adr-005-data-fetching-with-tanstack-query
-[ADR-006]: ./decisions.md#adr-006-edit-in-the-quick-actions-menu
 [ADR-008]: ./decisions.md#adr-008-the-ui-matches-the-prototype-closely
 [ADR-009]: ./decisions.md#adr-009-postgresql-as-the-database
 [ADR-010]: ./decisions.md#adr-010-php-fpm-and-nginx-as-the-runtime
@@ -268,9 +144,6 @@ TanStack Query holds all server data ([ADR-005]):
 [ADR-018]: ./decisions.md#adr-018-a-login-lasts-30-days-no-inactivity-timeout
 [ADR-019]: ./decisions.md#adr-019-registration-logs-in-generic-login-error-attempt-limits
 [ADR-020]: ./decisions.md#adr-020-sessions-stored-in-postgresql
-[ADR-021]: ./decisions.md#adr-021-username-and-password-rules
-[ADR-022]: ./decisions.md#adr-022-username-in-the-top-bar-and-greeting-logout-in-the-avatar-menu
-[ADR-023]: ./decisions.md#adr-023-todo-title-and-description-rules
 [ADR-024]: ./decisions.md#adr-024-delete-with-confirmation-and-soft-delete-no-undo
 [ADR-025]: ./decisions.md#adr-025-todo-list-two-line-descriptions-order-two-empty-states
 [ADR-026]: ./decisions.md#adr-026-form-errors-error-toasts-and-unsaved-changes
