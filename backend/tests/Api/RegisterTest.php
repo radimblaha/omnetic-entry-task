@@ -257,6 +257,22 @@ final class RegisterTest extends ApiTestCase
         self::assertLessThanOrEqual(3601, (int) $retryAfter);
     }
 
+    public function testEncodedSpellingsOfThePathShareTheLimit(): void
+    {
+        // The router decodes the path, so these all reach registration. Symfony's default key for
+        // `#[RateLimit]` normalizes the encoding (`RateLimitAttributeListener`), so they all count
+        // against one limit.
+        $paths = ['/api/register', '/%61pi/register', '/api/%72egister', '/api%2Fregister', '/%61%70%69/register'];
+        for ($attempt = 0; $attempt < 10; ++$attempt) {
+            $this->postJson($paths[$attempt % \count($paths)], ['username' => 'user'.$attempt, 'password' => 'short']);
+            self::assertResponseStatusCodeSame(422);
+        }
+
+        $this->postJson('/%61pi/%72egister', ['username' => 'new.user', 'password' => self::PASSWORD]);
+
+        self::assertResponseStatusCodeSame(429);
+    }
+
     private function register(string $username, string $password = self::PASSWORD): void
     {
         $this->postJson('/api/register', ['username' => $username, 'password' => $password]);
