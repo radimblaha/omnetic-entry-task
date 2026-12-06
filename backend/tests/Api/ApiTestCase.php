@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Api;
 
+use App\Entity\Todo;
+use App\Entity\TodoCounter;
 use App\Entity\User;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
@@ -87,16 +89,63 @@ abstract class ApiTestCase extends WebTestCase
         return $data;
     }
 
-    protected function addUser(string $username, string $password = self::PASSWORD): void
+    /** A user with their todo counter, as registration creates them (ADR-032). */
+    protected function addUser(string $username, string $password = self::PASSWORD): User
     {
         $hashers = self::getContainer()->get(PasswordHasherFactoryInterface::class);
         self::assertInstanceOf(PasswordHasherFactoryInterface::class, $hashers);
+        $entityManager = $this->entityManager();
+
+        $hash = $hashers->getPasswordHasher(User::class)->hash($password);
+        $user = new User($username, $hash, new \DateTimeImmutable());
+        $entityManager->persist($user);
+        $entityManager->persist(new TodoCounter($user));
+        $entityManager->flush();
+
+        return $user;
+    }
+
+    /**
+     * A todo stored directly, without the counter: for tests of reading, not of creating.
+     */
+    protected function addTodo(User $user, int $number, string $title = 'A task', ?string $description = null, bool $deleted = false): Todo
+    {
+        $entityManager = $this->entityManager();
+        $now = new \DateTimeImmutable('2026-12-06T08:15:00Z');
+        $todo = new Todo($user, $number, $title, $description, $now);
+        if ($deleted) {
+            $todo->delete($now);
+        }
+        $entityManager->persist($todo);
+        $entityManager->flush();
+
+        return $todo;
+    }
+
+    /**
+     * @param array<mixed>|string $body
+     */
+    protected function patchJson(string $path, array|string $body): void
+    {
+        $this->client->request(
+            'PATCH',
+            $path,
+            server: $this->fromTheApp() + ['CONTENT_TYPE' => 'application/json'],
+            content: \is_string($body) ? $body : json_encode($body, \JSON_THROW_ON_ERROR),
+        );
+    }
+
+    protected function deleteFromTheApp(string $path): void
+    {
+        $this->client->request('DELETE', $path, server: $this->fromTheApp());
+    }
+
+    protected function entityManager(): EntityManagerInterface
+    {
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
 
-        $hash = $hashers->getPasswordHasher(User::class)->hash($password);
-        $entityManager->persist(new User($username, $hash, new \DateTimeImmutable()));
-        $entityManager->flush();
+        return $entityManager;
     }
 
     protected function connection(): Connection

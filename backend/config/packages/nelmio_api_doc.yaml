@@ -4,9 +4,20 @@ nelmio_api_doc:
     documentation:
         info:
             title: Zentask API
-            description: REST API of the Zentask todo app.
+            description: |
+                REST API of the Zentask todo app.
+
+                Login and registration start a session: a cookie the browser sends with every later request. Operations that need it list the `session` security scheme.
+
+                Every POST, PATCH and DELETE must come from the app's own origin, as browsers say in the `Origin` header (or, without one, in `Referer`); with neither, or with another origin, the answer is 403 (the CSRF check).
             version: 1.0.0
         components:
+            securitySchemes:
+                # The session cookie (ADR-030); in the test environment it is MOCKSESSID.
+                session:
+                    type: apiKey
+                    in: cookie
+                    name: PHPSESSID
             schemas:
                 # Every error is Problem Details, RFC 9457 (ADR-031).
                 Problem:
@@ -36,7 +47,15 @@ nelmio_api_doc:
                     content:
                         application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } }
                 Forbidden:
-                    description: The request does not come from the app's own origin (CSRF check).
+                    description: The request does not come from the app's own origin, or has neither an Origin nor a Referer header (CSRF check).
+                    content:
+                        application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } }
+                NotFound:
+                    description: The user has no todo with this key. A todo of another user, a deleted todo and a key not in its exact form (ZEN00001) get the same answer.
+                    content:
+                        application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } }
+                Conflict:
+                    description: Every todo key is used, so no todo can be created. The detail says so.
                     content:
                         application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } }
                 UnsupportedMediaType:

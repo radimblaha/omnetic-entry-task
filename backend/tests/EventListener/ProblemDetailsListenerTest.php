@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\EventListener;
 
 use App\EventListener\ProblemDetailsListener;
+use App\Todo\KeyLimitReachedHttpException;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
@@ -35,6 +36,19 @@ final class ProblemDetailsListenerTest extends TestCase
         $problem = $this->handle(new ProblemDetailsListener(debug: false), new \RuntimeException('SQLSTATE secret'));
 
         self::assertSame(['type' => 'about:blank', 'title' => 'Internal Server Error', 'status' => 500], $problem);
+    }
+
+    public function testAPublicDetailIsShownWithoutDebug(): void
+    {
+        // Written for the user, so production shows it as well (the 409 when every key is used).
+        $problem = $this->handle(new ProblemDetailsListener(debug: false), new KeyLimitReachedHttpException('ZEN99999'));
+
+        self::assertSame([
+            'type' => 'about:blank',
+            'title' => 'Conflict',
+            'status' => 409,
+            'detail' => 'No more tasks can be created: all task numbers up to ZEN99999 are used.',
+        ], $problem);
     }
 
     public function testAnHttpExceptionKeepsItsStatusAndHeaders(): void
