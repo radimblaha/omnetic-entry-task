@@ -31,7 +31,6 @@ final class TodoRepository extends ServiceEntityRepository
      */
     public function findAllVisible(User $user): array
     {
-        /* @var list<Todo> */
         return $this->findBy(['user' => $user, 'deletedAt' => null]);
     }
 

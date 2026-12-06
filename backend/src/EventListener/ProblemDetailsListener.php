@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\EventListener;
 
+use App\Http\HasPublicDetail;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -52,9 +53,10 @@ final class ProblemDetailsListener
         $previous = $exception->getPrevious();
         if ($previous instanceof ValidationFailedException) {
             $problem['errors'] = $this->fieldErrors($previous);
-        } elseif ($this->debug && '' !== $exception->getMessage()) {
-            // The exception message can reveal internals, so only in debug mode. Field errors
-            // need none: the message only lists the violations again.
+        } elseif ('' !== $exception->getMessage() && ($this->debug || $exception instanceof HasPublicDetail)) {
+            // The exception message can reveal internals, so only in debug mode, unless it is
+            // written for the user. Field errors need none: the message only lists the violations
+            // again.
             $problem['detail'] = $exception->getMessage();
         }
 
