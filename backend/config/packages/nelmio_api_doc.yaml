@@ -6,6 +6,55 @@ nelmio_api_doc:
             title: Zentask API
             description: REST API of the Zentask todo app.
             version: 1.0.0
+        components:
+            schemas:
+                # Every error is Problem Details, RFC 9457 (ADR-031).
+                Problem:
+                    type: object
+                    required: [type, title, status]
+                    properties:
+                        type: { type: string, example: about:blank }
+                        title: { type: string, example: Unprocessable Content }
+                        status: { type: integer, example: 422 }
+                        detail: { type: string }
+                        errors:
+                            description: Only with 422, one message per invalid field.
+                            type: array
+                            items:
+                                type: object
+                                required: [detail, pointer]
+                                properties:
+                                    detail: { type: string, example: 'Use 3 to 32 characters.' }
+                                    pointer: { type: string, description: 'The field, as a JSON Pointer in a URI fragment.', example: '#/username' }
+            responses:
+                BadRequest:
+                    description: The body is not valid JSON, or a login lacks the username or password.
+                    content:
+                        application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } }
+                Unauthorized:
+                    description: Not logged in, or the login is older than 30 days.
+                    content:
+                        application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } }
+                Forbidden:
+                    description: The request does not come from the app's own origin (CSRF check).
+                    content:
+                        application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } }
+                UnsupportedMediaType:
+                    description: The body is not sent as application/json.
+                    content:
+                        application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } }
+                ValidationFailed:
+                    description: Invalid fields, listed in errors.
+                    content:
+                        application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } }
+                TooManyRequests:
+                    description: Too many attempts from this client. Retry-After says when to try again.
+                    headers:
+                        Retry-After:
+                            description: Seconds to wait.
+                            schema: { type: integer }
+                    content:
+                        application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } }
     html_config:
         # Serve Swagger UI from the bundle's own files (public/bundles/, copied by
         # assets:install) instead of its default, an unpinned CDN.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Dto;
 
 use App\Entity\User;
+use OpenApi\Attributes as OA;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -25,6 +26,8 @@ use Symfony\Component\Validator\Constraints as Assert;
     entityClass: User::class,
     errorPath: 'username',
 )]
+// `required` by hand: the documentation would read the `''` defaults as optional fields.
+#[OA\Schema(required: ['username', 'password'])]
 final class RegisterRequest
 {
     #[Assert\Sequentially([
@@ -35,14 +38,25 @@ final class RegisterRequest
             message: 'Use only lowercase letters a–z, digits and . _ -, starting and ending with a letter or digit.',
         ),
     ])]
+    #[OA\Property(
+        description: 'Trimmed. 3 to 32 characters: lowercase letters a–z, digits and . _ -, starting and ending with a letter or digit. Must not be taken.',
+        maxLength: 32,
+        minLength: 3,
+        pattern: '^[a-z0-9](?:[a-z0-9._-]{1,30})[a-z0-9]$',
+        example: 'anette.black',
+    )]
     public string $username = '' {
         set => trim($value);
     }
 
-    /**
-     * Normalized to NFC, never trimmed (ADR-021). `NotBlank` lets spaces through: it fails only an
-     * empty string.
-     */
+    // Normalized to NFC, never trimmed (ADR-021). `NotBlank` lets spaces through: it fails only an
+    // empty string.
+    #[OA\Property(
+        description: '15 to 128 Unicode code points, normalized to NFC, never trimmed.',
+        format: 'password',
+        maxLength: 128,
+        minLength: 15,
+    )]
     #[Assert\Sequentially([
         new Assert\NotBlank(message: 'The field is mandatory'),
         new Assert\Length(min: 15, max: 128, minMessage: 'Use at least 15 characters.', maxMessage: 'Use at most 128 characters.'),
