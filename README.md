@@ -6,7 +6,7 @@ A full-stack todo app built as the Omnetic entry task.
 
 ## Status
 
-Everything the assignment asks for is implemented. The last phase, finishing, is in progress: [docs/plan.md](./docs/plan.md).
+Complete: everything the assignment asks for is implemented. How it was built, phase by phase: [docs/plan.md](./docs/plan.md).
 
 ## Running it
 
@@ -88,7 +88,7 @@ Own Symfony controllers with request and response DTOs; Doctrine for the entitie
 | `Command/`       | `app:todo-keys:check`                                                                                                                                   |
 | `Migrations/`    | Doctrine migrations                                                                                                                                     |
 
-- **Before a controller runs,** every API request passes the same checks: a state-changing request must come from the app's own origin (CSRF, 403) and carry JSON (415); a login older than 30 days is ended; then the firewall loads the user from the session ([ADR-028], [ADR-031], [ADR-018]).
+- **Before a controller runs,** every API request passes the same checks: a state-changing request (`POST`, `PUT`, `PATCH`, `DELETE`) must come from the app's own origin (CSRF, 403), and one with a body (`POST`, `PUT`, `PATCH`, except logout) must be JSON (415); a login older than 30 days is ended; then the firewall loads the user from the session ([ADR-028], [ADR-031], [ADR-018]).
 - **Every error** leaves the API as Problem Details (RFC 9457), from one exception listener ([ADR-031]).
 - **Todos are read only through `TodoRepository`,** which always filters by the logged-in user and leaves out deleted todos. Another user's todo is indistinguishable from one that does not exist ([ADR-024], [ADR-032]).
 
