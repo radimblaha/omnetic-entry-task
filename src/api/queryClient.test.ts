@@ -1,7 +1,9 @@
-import {MutationObserver} from '@tanstack/react-query';
-import {meQueryKey} from '../auth/session';
+import {MutationObserver, type QueryClient} from '@tanstack/react-query';
+import {meQueryKey, meQueryOptions} from '../auth/session';
 import {ApiError} from './client';
 import {createQueryClient, shouldRetry} from './queryClient';
+
+const mia = {username: 'mia.k'};
 
 const apiError = (status: number) => new ApiError({type: 'about:blank', title: '', status});
 
@@ -65,5 +67,42 @@ describe.each([
     await fail(queryClient, apiError(status));
 
     expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+});
+
+describe('a user cached for longer than the default garbage collection time (5 minutes)', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  test.each([
+    // After login or registration, the forms put the user into the cache.
+    ['put into the cache', (queryClient: QueryClient) => queryClient.setQueryData(meQueryKey, mia)],
+    // At start, the route guard asks the API.
+    [
+      'loaded at start',
+      (queryClient: QueryClient) =>
+        queryClient.ensureQueryData({...meQueryOptions, queryFn: async () => mia}),
+    ],
+  ])('%s is kept, so a 401 still ends the session', async (_, cacheUser) => {
+    const onUnauthorized = jest.fn();
+    const queryClient = createQueryClient({onUnauthorized});
+    // jsdom has a `window`, so TanStack Query uses its browser default here, as in the app.
+    expect(queryClient.getDefaultOptions().queries?.gcTime).toBeUndefined();
+    await cacheUser(queryClient);
+
+    jest.advanceTimersByTime(60 * 60 * 1000);
+    expect(queryClient.getQueryData(meQueryKey)).toEqual(mia);
+
+    await failQuery(queryClient, apiError(401));
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+
+  test('other queries still use the default', async () => {
+    const queryClient = createQueryClient();
+    queryClient.setQueryData(['todos'], []);
+
+    jest.advanceTimersByTime(5 * 60 * 1000 + 1);
+
+    expect(queryClient.getQueryData(['todos'])).toBeUndefined();
   });
 });

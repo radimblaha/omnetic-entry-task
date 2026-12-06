@@ -13,7 +13,7 @@ import {TextField} from '../components/TextField';
 import {useToast} from '../components/Toast';
 import {safeRedirect} from './redirect';
 import {createLoginSchema, type LoginValues} from './schemas';
-import {meQueryKey} from './session';
+import {startSession} from './session';
 
 /**
  * The login form. A wrong username or password and too many attempts are shown above the form,
@@ -46,8 +46,7 @@ export function LoginForm({redirectTo}: {redirectTo?: string}) {
   const login = useMutation({
     mutationFn: api.login,
     onSuccess: async (user) => {
-      // The pages behind the login find the user here and do not ask the API again.
-      queryClient.setQueryData(meQueryKey, user);
+      startSession(queryClient, user);
       // `href`, not `to`: the target carries its search and hash.
       await navigate({href: safeRedirect(redirectTo)});
     },

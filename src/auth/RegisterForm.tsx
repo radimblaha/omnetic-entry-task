@@ -12,7 +12,7 @@ import {cx, errorText} from '../components/styles';
 import {TextField} from '../components/TextField';
 import {useToast} from '../components/Toast';
 import {createRegisterSchema, type RegisterValues} from './schemas';
-import {meQueryKey} from './session';
+import {startSession} from './session';
 
 const FIELDS = ['username', 'password'] as const;
 
@@ -49,8 +49,7 @@ export function RegisterForm() {
   const registration = useMutation({
     mutationFn: api.register,
     onSuccess: async (user) => {
-      // The pages behind the login find the user here and do not ask the API again.
-      queryClient.setQueryData(meQueryKey, user);
+      startSession(queryClient, user);
       await navigate({to: '/'});
     },
     onError: (error) => {

@@ -139,12 +139,16 @@ test.each<[string, MockRoute, string]>([
 test('registering logs in and opens the list', async () => {
   const router = await renderRegister({status: 201, body: mia});
   const meRequests = requestsTo('GET /api/me').length;
+  // Data of a previous user, left in the cache.
+  const {queryClient} = router.options.context;
+  queryClient.setQueryData(['todos'], ['a todo of the previous user']);
 
   submit('mia.k', 'correct horse battery');
 
   await waitFor(() => expect(router.state.location.pathname).toBe('/'));
   expect(await screen.findByRole('heading', {level: 1})).toHaveTextContent('Hello mia.k!');
-  expect(router.options.context.queryClient.getQueryData(meQueryKey)).toEqual(mia);
+  expect(queryClient.getQueryData(meQueryKey)).toEqual(mia);
+  expect(queryClient.getQueryData(['todos'])).toBeUndefined();
   expect(requestsTo('GET /api/me')).toHaveLength(meRequests);
 });
 

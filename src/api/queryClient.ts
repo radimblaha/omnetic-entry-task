@@ -36,5 +36,8 @@ export function createQueryClient({onUnauthorized}: QueryClientOptions = {}) {
       queries: {retry: shouldRetry},
     },
   });
+  // The user stays cached until the session ends, also when the login form puts it there with
+  // `setQueryData`, which uses these defaults rather than `meQueryOptions` (see there).
+  queryClient.setQueryDefaults(meQueryKey, {gcTime: Infinity});
   return queryClient;
 }
