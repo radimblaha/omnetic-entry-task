@@ -335,9 +335,37 @@ None at the moment. A new open question gets a row here with the columns Area, T
   - The backend stays the authority: the frontend checks the same rules only to answer sooner.
 - **Why:** Both are widely used for React forms. React Hook Form works with native inputs, which our components are, and gives the "was the form changed" state the unsaved-changes dialog needs. One schema per form keeps the rules and the types in one place.
 - **Considered:** Own form code with Zod only: no extra dependency, but the error, submit and changed state would be written by hand for every form.
-- **To check during implementation** (not verified: the documentation lookup ran out of quota):
-  - how React Hook Form sets a server error on a field, and that validating on submit is its default,
-  - that it works with the React Compiler, which the scaffold enables.
+- **Verified** ([forms with the React Compiler](./analysis/06-forms-with-the-react-compiler.md)) with React Hook Form 7.92.0, `@hookform/resolvers` 7.0.12 and Zod 4.6.7, in components compiled by the React Compiler, in Jest and in a production build in Chromium ([results](./analysis/06-forms-with-the-react-compiler.md#results)):
+  - Validating on submit is React Hook Form's default (`mode: 'onSubmit'`). After a submit, each change validates the field again (`reValidateMode: 'onChange'`).
+  - A server error is set with `setError('username', {type: 'server', message})`. It shows under the field through the field's `error` prop and is the input's accessible description. Changing the field validates it with the schema again, which clears the server error.
+  - `formState.errors`, `isDirty` and `isSubmitting` stay current when compiled. `isDirty` goes back to false when the values are restored, as the unsaved-changes dialog needs (ADR-026).
+  - [`src/forms/reactHookForm.test.tsx`](../src/forms/reactHookForm.test.tsx) keeps checking this on a form set up as the app's forms are (see the next point).
+  - Zod 4.6.7 is past the fix for GHSA-mrhx-c7xc-m3w5 (4.6.6).
+- **Components that call `useForm` are left out of the React Compiler** with the [`"use no memo"`](https://react.dev/reference/react-compiler/directives/use-no-memo) directive. Decided after the check above (2026-12-05).
+  - **The problem.** React Hook Form 7 does not claim React Compiler support. In [issue #12298](https://github.com/react-hook-form/react-hook-form/issues/12298) users report problems "not limited to `watch`", and a maintainer answered: "React Compiler support has been implemented in v8 and is now available in the latest beta." The check found two patterns that break silently when compiled ([analysis](./analysis/06-forms-with-the-react-compiler.md#results)):
+    - after `reset()` without `keepFieldsRef: true`, the form ignores what the user types: `isDirty` stays false, and submit never gets the typed values ([why](./analysis/06-forms-with-the-react-compiler.md#why-reset-breaks));
+    - `watch()` where the compiler does not recognize it, for example returned from a custom hook, shows stale values ([why](./analysis/06-forms-with-the-react-compiler.md#why-the-watch-result-depends-on-the-codes-shape)).
+  - Neither is caught by the build or by `npm run lint`, and the users' reports name more APIs than the two we tested (`getFieldState`, `Controller` after a reset, `handleSubmit` without the updated values). A form that ignores the user's input is the worst kind of bug here: nothing fails, the data is just not saved.
+  - **What the directive does.** "When a function contains `"use no memo"`, the React Compiler will skip it entirely during optimization" ([React docs](https://react.dev/reference/react-compiler/directives/use-no-memo)). React Hook Form then runs as it is documented to, with `register` on every render. Only the component that calls `useForm` is left out; the field components, buttons and the rest of the app stay compiled.
+  - **Why this option.** It removes the whole class of problems instead of a list of known patterns, it costs one line in three components (login, registration, the todo form), and the form code stays plain React Hook Form, as its documentation shows it. The compiler's memoization matters little in a small form that re-renders on input anyway (our reasoning, not measured).
+  - **Every such component carries the reason** in a comment above the directive: what breaks when compiled, a link to the analysis and this ADR, and a `TODO` to remove it. React asks for this: the directive is "a temporary escape hatch", to be used "sparingly and temporarily", and "Always document why" ([React docs](https://react.dev/reference/react-compiler/directives/use-no-memo)). The permanent test uses the same comment:
+
+    ```tsx
+    // "use no memo" keeps the React Compiler out of this component (ADR-027). React Hook Form 7
+    // does not support the compiler: compiled, `register` runs on the first render only, so after
+    // `reset()` the form silently ignores what the user types, and `watch()` can show stale values
+    // (docs/analysis/06-forms-with-the-react-compiler.md). Neither the build nor the lint catches
+    // it. The fields this component renders stay compiled.
+    // TODO: remove once a React Hook Form version that supports the compiler (8.0) is adopted.
+    'use no memo';
+    ```
+
+  - **The test guards it.** `src/forms/reactHookForm.test.tsx` checks that its form is left out and its fields are compiled, and its form resets itself after mounting, the pattern that broke. Without the directive all four of its tests fail.
+  - **Considered:**
+    - _Keep the forms compiled, with rules:_ `reset()` only with `keepFieldsRef: true` or through the `values` option, `useWatch` instead of `watch`, no custom hook around `useForm`. It keeps the memoization, but the rules are enforced by nothing except review, cover only the two patterns we found, and a broken form fails silently.
+    - _React Hook Form 8 beta,_ which claims compiler support: a beta in a project to be submitted, with breaking changes (it removes `watch(callback)`), and not tested here.
+    - _Drop React Hook Form_ for own form code with Zod only (the option already considered above): the error, submitting and changed state written by hand for every form, to avoid a one-line directive.
+
 - **Consequences:** Three new dependencies: `react-hook-form`, `@hookform/resolvers` and `zod`. `zod` must be a version without [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) (see [initial analysis, 4.2](./analysis/01-initial-analysis.md)).
 
 ## ADR-028: CSRF protection: Symfony's stateless CSRF, JSON only, `SameSite=Strict`
