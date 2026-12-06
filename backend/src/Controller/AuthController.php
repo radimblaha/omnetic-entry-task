@@ -59,7 +59,7 @@ final class AuthController
         ],
     )]
     public function register(
-        #[MapRequestPayload(validationFailedStatusCode: Response::HTTP_UNPROCESSABLE_ENTITY)] RegisterRequest $request,
+        #[MapRequestPayload(acceptFormat: 'json', validationFailedStatusCode: Response::HTTP_UNPROCESSABLE_ENTITY)] RegisterRequest $request,
         PasswordHasherFactoryInterface $hashers,
         EntityManagerInterface $entityManager,
         Security $security,

@@ -28,6 +28,21 @@ final class JsonRequestTest extends WebTestCase
         self::assertResponseHeaderSame('Content-Type', 'application/problem+json');
     }
 
+    /** `#[MapRequestPayload]` would read a form body, so the listener must stop it first. */
+    public function testRegistrationWithAFormBodyIsUnsupported(): void
+    {
+        $this->post('/api/register', 'username=anna.b&password=correct+horse+battery', 'application/x-www-form-urlencoded');
+
+        self::assertResponseStatusCodeSame(415);
+    }
+
+    public function testAnEncodedPathIsCheckedToo(): void
+    {
+        $this->post('/%61pi/register', 'username=anna.b&password=correct+horse+battery', 'application/x-www-form-urlencoded');
+
+        self::assertResponseStatusCodeSame(415);
+    }
+
     public function testLoginWithoutAContentTypeIsUnsupported(): void
     {
         $this->post('/api/login', '{"username":"anna","password":"secret"}', null);

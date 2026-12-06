@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\EventListener;
 
+use App\Http\ApiPath;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Exception\UnsupportedMediaTypeHttpException;
@@ -27,7 +28,7 @@ final class JsonRequestListener
         $request = $event->getRequest();
         if (!$event->isMainRequest()
             || !\in_array($request->getMethod(), self::METHODS_WITH_A_BODY, true)
-            || !str_starts_with($request->getPathInfo(), '/api/')
+            || !ApiPath::matches($request)
             || 'api_logout' === $request->attributes->get('_route')
         ) {
             return;
