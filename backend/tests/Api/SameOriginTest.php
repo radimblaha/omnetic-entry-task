@@ -83,6 +83,29 @@ final class SameOriginTest extends WebTestCase
         self::assertResponseStatusCodeSame(403);
     }
 
+    /**
+     * The router decodes the path before matching, so an encoded path reaches the same action and
+     * must be checked the same way.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('encodedPaths')]
+    public function testAnEncodedPathIsCheckedToo(string $path): void
+    {
+        $client = self::createClient();
+
+        $client->request('POST', $path, server: ['HTTP_ORIGIN' => 'https://evil.example']);
+
+        self::assertResponseStatusCodeSame(403);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function encodedPaths(): iterable
+    {
+        yield 'an encoded letter' => ['/%61pi/logout'];
+        yield 'an encoded slash' => ['/api%2Flogout'];
+    }
+
     public function testAReadIsNotChecked(): void
     {
         $client = self::createClient();

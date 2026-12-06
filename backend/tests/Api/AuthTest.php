@@ -4,45 +4,19 @@ declare(strict_types=1);
 
 namespace App\Tests\Api;
 
-use App\Entity\User;
-use Doctrine\DBAL\Connection;
-use Doctrine\ORM\EntityManagerInterface;
-use Psr\Cache\CacheItemPoolInterface;
-use Symfony\Bundle\FrameworkBundle\KernelBrowser;
-use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\BrowserKit\Cookie;
-use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactoryInterface;
 
 /**
  * Login, logout and the logged-in user (ADR-019, ADR-030, ADR-031), as checked before phase 2
  * (docs/analysis/05-login-session-and-csrf.md).
- *
- * The test environment keeps sessions in Symfony's mock storage, not in PostgreSQL; the analysis
- * also checks the stored sessions against the running stack.
  */
-final class AuthTest extends WebTestCase
+final class AuthTest extends ApiTestCase
 {
-    private const PASSWORD = 'correct horse battery';
-
-    private KernelBrowser $client;
-
     protected function setUp(): void
     {
-        $this->client = self::createClient();
-        $this->connection()->executeStatement('DELETE FROM users');
-        // The attempt limits count per username and IP, and per IP, across tests.
-        $limiterCache = self::getContainer()->get('cache.rate_limiter');
-        self::assertInstanceOf(CacheItemPoolInterface::class, $limiterCache);
-        self::assertTrue($limiterCache->clear());
-
+        parent::setUp();
         $this->addUser('anette.black');
         $this->addUser('eddie.brown');
-    }
-
-    protected function tearDown(): void
-    {
-        $this->connection()->executeStatement('DELETE FROM users');
-        parent::tearDown();
     }
 
     public function testLoginReturnsTheUserAndStartsASession(): void
@@ -127,67 +101,11 @@ final class AuthTest extends WebTestCase
         self::assertResponseStatusCodeSame(429);
         self::assertResponseHeaderSame('Content-Type', 'application/problem+json');
         self::assertSame(429, $this->json()['status']);
+        // At least a minute, also when the window is about to end (see LoginFailureHandler).
+        self::assertGreaterThanOrEqual(60, (int) $this->client->getResponse()->headers->get('Retry-After'));
 
         // The right password does not get through either until the minute is over.
         $this->login('anette.black');
         self::assertResponseStatusCodeSame(429);
-    }
-
-    private function login(string $username, string $password = self::PASSWORD): void
-    {
-        $this->client->request(
-            'POST',
-            '/api/login',
-            server: $this->fromTheApp() + ['CONTENT_TYPE' => 'application/json'],
-            content: json_encode(['username' => $username, 'password' => $password], \JSON_THROW_ON_ERROR),
-        );
-    }
-
-    /**
-     * The `Origin` a browser sends from the app; without it the CSRF check answers 403.
-     *
-     * @return array<string, string>
-     */
-    private function fromTheApp(): array
-    {
-        return ['HTTP_ORIGIN' => 'http://localhost'];
-    }
-
-    private function sessionId(): ?string
-    {
-        return $this->client->getCookieJar()->get('MOCKSESSID')?->getValue();
-    }
-
-    /**
-     * @return array<mixed>
-     */
-    private function json(): array
-    {
-        $content = $this->client->getResponse()->getContent();
-        self::assertIsString($content);
-        $data = json_decode($content, true, flags: \JSON_THROW_ON_ERROR);
-        self::assertIsArray($data);
-
-        return $data;
-    }
-
-    private function addUser(string $username): void
-    {
-        $hashers = self::getContainer()->get(PasswordHasherFactoryInterface::class);
-        self::assertInstanceOf(PasswordHasherFactoryInterface::class, $hashers);
-        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
-        self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
-
-        $hash = $hashers->getPasswordHasher(User::class)->hash(self::PASSWORD);
-        $entityManager->persist(new User($username, $hash, new \DateTimeImmutable()));
-        $entityManager->flush();
-    }
-
-    private function connection(): Connection
-    {
-        $connection = self::getContainer()->get(Connection::class);
-        self::assertInstanceOf(Connection::class, $connection);
-
-        return $connection;
     }
 }

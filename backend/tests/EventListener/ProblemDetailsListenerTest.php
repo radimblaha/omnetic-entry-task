@@ -9,7 +9,11 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
+use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Symfony\Component\Validator\ConstraintViolation;
+use Symfony\Component\Validator\ConstraintViolationList;
+use Symfony\Component\Validator\Exception\ValidationFailedException;
 
 /**
  * The listener on its own, for the branches the functional tests cannot reach:
@@ -52,6 +56,60 @@ final class ProblemDetailsListenerTest extends TestCase
 
         self::assertSame(500, $problem['status']);
         self::assertSame("Bad byte \u{FFFD}", $problem['detail']);
+    }
+
+    public function testValidationErrorsBecomeFieldErrors(): void
+    {
+        $problem = $this->handle(new ProblemDetailsListener(debug: false), $this->validationFailed([
+            'username' => 'The field is mandatory',
+            'password' => 'Use at least 15 characters.',
+        ]));
+
+        self::assertSame([
+            'type' => 'about:blank',
+            'title' => 'Unprocessable Content',
+            'status' => 422,
+            'errors' => [
+                ['detail' => 'The field is mandatory', 'pointer' => '#/username'],
+                ['detail' => 'Use at least 15 characters.', 'pointer' => '#/password'],
+            ],
+        ], $problem);
+    }
+
+    public function testANestedPathBecomesANestedPointer(): void
+    {
+        $problem = $this->handle(new ProblemDetailsListener(debug: false), $this->validationFailed([
+            'profile.color' => 'Pick a color.',
+            '' => 'The whole body is wrong.',
+        ]));
+
+        self::assertSame([
+            ['detail' => 'Pick a color.', 'pointer' => '#/profile/color'],
+            ['detail' => 'The whole body is wrong.', 'pointer' => '#'],
+        ], $problem['errors']);
+    }
+
+    public function testA422WithoutViolationsHasNoErrors(): void
+    {
+        $problem = $this->handle(new ProblemDetailsListener(debug: false), new UnprocessableEntityHttpException());
+
+        self::assertSame(422, $problem['status']);
+        self::assertArrayNotHasKey('errors', $problem);
+    }
+
+    /**
+     * A 422 as `#[MapRequestPayload]` throws it: the violations are in the previous exception.
+     *
+     * @param array<string, string> $messages property path => message
+     */
+    private function validationFailed(array $messages): UnprocessableEntityHttpException
+    {
+        $violations = new ConstraintViolationList();
+        foreach ($messages as $path => $message) {
+            $violations->add(new ConstraintViolation($message, null, [], null, $path, null));
+        }
+
+        return new UnprocessableEntityHttpException('', new ValidationFailedException(null, $violations));
     }
 
     /**
