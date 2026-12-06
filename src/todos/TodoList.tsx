@@ -7,6 +7,8 @@ import {TodoItem} from './TodoItem';
 
 type TodoListProps = {
   todos: Todo[];
+  /** The keys of the todos being changed, whose controls are disabled until the API answers. */
+  busyKeys?: string[];
   onToggle: (todo: Todo) => void;
   onDelete: (todo: Todo) => void;
 };
@@ -15,7 +17,7 @@ type TodoListProps = {
  * The To-do and Completed sections in their order, or an empty state (ADR-025): an invitation
  * when there are no todos at all, "You are amazing!" in place of To-do when all are completed.
  */
-export function TodoList({todos, onToggle, onDelete}: TodoListProps) {
+export function TodoList({todos, busyKeys = [], onToggle, onDelete}: TodoListProps) {
   const {t} = useTranslation();
 
   if (todos.length === 0) {
@@ -29,6 +31,7 @@ export function TodoList({todos, onToggle, onDelete}: TodoListProps) {
         <TodoSection
           title={t('todoList.todoSection')}
           todos={todo}
+          busyKeys={busyKeys}
           onToggle={onToggle}
           onDelete={onDelete}
         />
@@ -39,6 +42,7 @@ export function TodoList({todos, onToggle, onDelete}: TodoListProps) {
         <TodoSection
           title={t('todoList.completedSection')}
           todos={completed}
+          busyKeys={busyKeys}
           onToggle={onToggle}
           onDelete={onDelete}
         />
@@ -50,7 +54,7 @@ export function TodoList({todos, onToggle, onDelete}: TodoListProps) {
 type TodoSectionProps = TodoListProps & {title: string};
 
 /** A heading and its todos, as the prototype's `.sec`. */
-function TodoSection({title, todos, onToggle, onDelete}: TodoSectionProps) {
+function TodoSection({title, todos, busyKeys, onToggle, onDelete}: TodoSectionProps) {
   const headingId = useId();
 
   return (
@@ -60,7 +64,13 @@ function TodoSection({title, todos, onToggle, onDelete}: TodoSectionProps) {
       </h2>
       <ul>
         {todos.map((todo) => (
-          <TodoItem key={todo.key} todo={todo} onToggle={onToggle} onDelete={onDelete} />
+          <TodoItem
+            key={todo.key}
+            todo={todo}
+            busy={busyKeys?.includes(todo.key)}
+            onToggle={onToggle}
+            onDelete={onDelete}
+          />
         ))}
       </ul>
     </section>

@@ -64,8 +64,14 @@ function refreshListIfGone(queryClient: QueryClient, error: unknown) {
   }
 }
 
+/**
+ * What a page does when a change fails. Given to the hook rather than to `mutate`: `mutate`'s own
+ * callbacks run only for the latest call, so a failure of an earlier toggle would go unreported.
+ */
+type MutationOptions = {onError?: (error: unknown) => void};
+
 /** `POST /api/todos`. */
-export function useCreateTodo() {
+export function useCreateTodo({onError}: MutationOptions = {}) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (todo: CreateTodoRequest) => api.createTodo(todo),
@@ -73,13 +79,14 @@ export function useCreateTodo() {
       cacheTodo(queryClient, todo);
       refreshList(queryClient);
     },
+    onError,
   });
 }
 
 export const updateTodoMutationKey = ['todos', 'update'] as const;
 
 /** `PATCH /api/todos/{key}`: only the fields in `changes` change (ADR-031). */
-export function useUpdateTodo() {
+export function useUpdateTodo({onError}: MutationOptions = {}) {
   const queryClient = useQueryClient();
   return useMutation({
     // A key of its own, so that the list can tell which of its todos is being changed.
@@ -90,12 +97,15 @@ export function useUpdateTodo() {
       cacheTodo(queryClient, todo);
       refreshList(queryClient);
     },
-    onError: (error) => refreshListIfGone(queryClient, error),
+    onError: (error) => {
+      refreshListIfGone(queryClient, error);
+      onError?.(error);
+    },
   });
 }
 
 /** `DELETE /api/todos/{key}`, with the key as the variable. */
-export function useDeleteTodo() {
+export function useDeleteTodo({onError}: MutationOptions = {}) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (key: string) => api.deleteTodo(key),
@@ -108,7 +118,10 @@ export function useDeleteTodo() {
       queryClient.removeQueries({queryKey: todoQueryKey(key), exact: true, type: 'inactive'});
       refreshList(queryClient);
     },
-    onError: (error) => refreshListIfGone(queryClient, error),
+    onError: (error) => {
+      refreshListIfGone(queryClient, error);
+      onError?.(error);
+    },
   });
 }
 

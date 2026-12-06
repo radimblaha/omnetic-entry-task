@@ -41,7 +41,8 @@ type DropdownMenuItemProps = ComponentProps<typeof Menu.Item> & {
 
 /**
  * One action, as the prototype's `.menu button`. Its hover background also marks the item
- * focused with the keyboard (Radix sets `data-highlighted` for both).
+ * focused with the keyboard (Radix sets `data-highlighted` for both). A disabled item is faded,
+ * as a disabled button.
  */
 export function DropdownMenuItem({
   variant = 'default',
@@ -51,7 +52,7 @@ export function DropdownMenuItem({
   return (
     <Menu.Item
       className={cx(
-        'block w-full cursor-pointer rounded-md px-3 py-2 text-left text-small outline-none data-highlighted:bg-fill-gray',
+        'block w-full cursor-pointer rounded-md px-3 py-2 text-left text-small outline-none data-disabled:cursor-default data-disabled:opacity-50 data-highlighted:bg-fill-gray',
         variant === 'danger' && 'text-text-danger',
         className
       )}

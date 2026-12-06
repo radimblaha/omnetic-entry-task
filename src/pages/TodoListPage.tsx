@@ -1,4 +1,5 @@
 import {useRef, useState} from 'react';
+import {useMutationState, useSuspenseQuery} from '@tanstack/react-query';
 import {Link} from '@tanstack/react-router';
 import {useTranslation} from 'react-i18next';
 import type {Todo} from '../api/types';
@@ -7,28 +8,42 @@ import {buttonClassName} from '../components/Button';
 import {Card} from '../components/Card';
 import {AddIcon} from '../components/icons';
 import {cx, pageHeading} from '../components/styles';
-import {fixtureTodos, toggleFixtureTodo} from '../fixtures/todos';
 import {DeleteTodoDialog} from '../todos/DeleteTodoDialog';
+import {
+  todoListQueryOptions,
+  updateTodoMutationKey,
+  useDeleteTodo,
+  useTodoErrorToast,
+  useUpdateTodo,
+} from '../todos/queries';
 import {TodoList} from '../todos/TodoList';
 import {formatLongDate} from '../utils/formatDate';
 import {PageTitle} from './PageTitle';
 
 /**
- * The list page: the greeting with today's date and "Add task", then the todos. Static for now:
- * the todos are fixtures kept in local state; phase 3 loads and changes them through the API.
+ * The list page: the greeting with today's date and "Add task", then the todos. The route's
+ * loader has loaded them. Completing and deleting go to the API; a todo changes on the page when
+ * the API has answered, and a failure is reported in a toast (ADR-026).
  */
 export function TodoListPage() {
   const {t} = useTranslation();
   const {username} = useCurrentUser();
-  const [todos, setTodos] = useState(fixtureTodos);
+  const {data: todos} = useSuspenseQuery(todoListQueryOptions);
   const [deleting, setDeleting] = useState<Todo | null>(null);
   // Today, taken once: rendering must not depend on the clock.
   const [today] = useState(() => formatLongDate(new Date()));
 
+  const showTodoError = useTodoErrorToast();
+  const update = useUpdateTodo({onError: showTodoError});
+  const remove = useDeleteTodo({onError: showTodoError});
+  // The todos being changed right now: their controls wait for the answer.
+  const changing = useMutationState({
+    filters: {mutationKey: updateTodoMutationKey, status: 'pending'},
+    select: (mutation) => (mutation.state.variables as {key: string}).key,
+  });
+
   const toggle = (todo: Todo) =>
-    setTodos((current) =>
-      current.map((item) => (item.key === todo.key ? toggleFixtureTodo(item) : item))
-    );
+    update.mutate({key: todo.key, changes: {completed: !todo.completed}});
 
   // Where focus goes after a confirmed delete, as the deleted row's `⋮` button that opened the
   // dialog goes with the row: the next row's button, or the previous one's, or "Add task" when
@@ -49,7 +64,9 @@ export function TodoListPage() {
     const index = buttons.findIndex((button) => button.dataset.todoActions === deleting?.key);
     focusAfterDelete.current = buttons[index + 1] ?? buttons[index - 1] ?? addLink.current;
 
-    setTodos((current) => current.filter((item) => item.key !== deleting?.key));
+    if (deleting) {
+      remove.mutate(deleting.key);
+    }
     setDeleting(null);
   };
 
@@ -68,7 +85,7 @@ export function TodoListPage() {
         </Link>
       </div>
       <div ref={list}>
-        <TodoList todos={todos} onToggle={toggle} onDelete={startDelete} />
+        <TodoList todos={todos} busyKeys={changing} onToggle={toggle} onDelete={startDelete} />
       </div>
       <DeleteTodoDialog
         todo={deleting}

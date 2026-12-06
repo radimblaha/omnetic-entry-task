@@ -13,10 +13,12 @@ import {loggedInAs, mockApi, type MockRoutes} from './apiMock';
 
 /**
  * The whole app at `path`, against a fake API (`api`, see `mockApi`); by default the test user
- * is logged in and nothing else answers. The returned router tells where it went; its context
- * has the query client. Failed queries are not retried, so errors show at once.
+ * is logged in, has no todos, and nothing else answers. The returned router tells where it went;
+ * its context has the query client. Failed queries are not retried, so errors show at once.
  */
 export function renderApp(path: string, {api = loggedInAs()}: {api?: MockRoutes} = {}) {
+  // Added to `api` itself, not to a copy: tests change `api` midway.
+  api['GET /api/todos'] ??= {status: 200, body: []};
   mockApi(api);
   const {queryClient, router} = createApp(createMemoryHistory({initialEntries: [path]}));
   queryClient.setDefaultOptions({queries: {retry: false}});

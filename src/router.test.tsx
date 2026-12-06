@@ -1,5 +1,12 @@
 import {act, fireEvent, screen, waitFor} from '@testing-library/react';
-import {loggedInAs, loggedOut, networkFailure, problem, type MockRoutes} from './test/apiMock';
+import {
+  loggedInAs,
+  loggedOut,
+  networkFailure,
+  problem,
+  requestsTo,
+  type MockRoutes,
+} from './test/apiMock';
 import {renderApp} from './test/render';
 
 const loggedOutMessage = "You've been logged out. Please log in again.";
@@ -77,7 +84,7 @@ describe('with a session', () => {
     await act(() => router.navigate({to: '/new'}));
     await screen.findByRole('heading', {level: 1, name: 'New task'});
 
-    expect((global.fetch as jest.Mock).mock.calls).toHaveLength(1);
+    expect(requestsTo('GET /api/me')).toHaveLength(1);
   });
 });
 

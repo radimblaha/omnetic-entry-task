@@ -14,6 +14,8 @@ import {cx, focusRing, todoKeyClass} from '../components/styles';
 
 type TodoItemProps = {
   todo: Todo;
+  /** Being changed: completing is disabled until the API answers. */
+  busy?: boolean;
   onToggle: (todo: Todo) => void;
   onDelete: (todo: Todo) => void;
 };
@@ -23,7 +25,7 @@ type TodoItemProps = {
  * the description cut to two lines (ADR-025) and the quick actions menu (ADR-006). A click
  * anywhere else on the row opens the detail; the title is also a link, for the keyboard.
  */
-export function TodoItem({todo, onToggle, onDelete}: TodoItemProps) {
+export function TodoItem({todo, busy = false, onToggle, onDelete}: TodoItemProps) {
   const {t} = useTranslation();
   const navigate = useNavigate();
   // Set when Delete is chosen; the dialog opens once the menu has closed (see below).
@@ -48,10 +50,15 @@ export function TodoItem({todo, onToggle, onDelete}: TodoItemProps) {
   };
 
   return (
-    <li className="flex cursor-pointer items-start gap-3 py-3" onClick={openDetail}>
+    <li
+      className="flex cursor-pointer items-start gap-3 py-3"
+      onClick={openDetail}
+      aria-busy={busy || undefined}
+    >
       <Checkbox
         className="mt-0.5"
         checked={todo.completed}
+        disabled={busy}
         onChange={() => onToggle(todo)}
         aria-label={t('todo.checkbox', {title: todo.title})}
       />
@@ -100,7 +107,7 @@ export function TodoItem({todo, onToggle, onDelete}: TodoItemProps) {
             }
           }}
         >
-          <DropdownMenuItem onSelect={() => onToggle(todo)}>
+          <DropdownMenuItem disabled={busy} onSelect={() => onToggle(todo)}>
             {t(todo.completed ? 'todo.markIncomplete' : 'todo.complete')}
           </DropdownMenuItem>
           <DropdownMenuItem
