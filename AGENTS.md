@@ -19,7 +19,7 @@ Full-stack todo app "Zentask", built as the Omnetic entry task.
 ## Structure
 
 - `README.task.md`: the assignment brief and submission checklist
-- `README.md`: the project README (setup, notes)
+- `README.md`: the project README: setup, architecture (overview, authentication, todo keys, database schema, API), checks
 - `backend/`: Symfony API (PHP-FPM; nginx config and entrypoint in `backend/docker/`)
 - `docker-compose.yml`: nginx, PHP-FPM and PostgreSQL for `docker compose up`
 - `src/`: React + TypeScript frontend source
@@ -52,6 +52,7 @@ There is no pre-commit hook or CI, so run the checks yourself. Code generated or
 
 - Commits, documentation and pull requests are written in English.
 - Decisions and open questions are tracked in [docs/decisions.md](./docs/decisions.md). Follow the decided ones.
+- **Keep the [Architecture section of README.md](./README.md#architecture) up to date.** A change to the architecture, the backend's directories, the database schema, the API endpoints, authentication or todo key generation updates it in the same pull request. Keep it at the level of principles: what is built and how the parts fit, not exact rules, values or formats (those live in the code, the OpenAPI schema and the tests), and not the reasons (those stay in the decision log, linked by ADR number).
 - **Always cite the source** of anything taken from outside the repository (quotes, numbers, benchmarks, claims from documentation, articles or other websites): link it right where it is used. Only cite what you have actually read, and if a claim is your own reasoning or untested, say so.
 
 ## Sensitive data
@@ -69,5 +70,6 @@ Do not put the owner's personal details into code, documentation, commit message
 ## Before you start
 
 - Read [README.task.md](./README.task.md).
+- Read [README.md](./README.md), its Architecture section in particular, for how the app is built.
 - Look at [prototype/index.html](./prototype/index.html) for the UI.
 - Read [docs/analysis/](./docs/analysis/) for known pitfalls of the scaffold.
