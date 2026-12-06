@@ -45,6 +45,14 @@ final class OpenApiTest extends WebTestCase
         self::assertSame(['type', 'title', 'status'], self::at($schemas, 'Problem', 'required'));
     }
 
+    public function testAFailedLoginIsAProblem(): void
+    {
+        $content = self::at(self::document(), 'paths', '/api/login', 'post', 'responses', '401', 'content');
+        self::assertIsArray($content);
+
+        self::assertSame(['application/problem+json'], array_keys($content));
+    }
+
     /** The value under the keys, failing the test where one is missing. */
     private static function at(mixed $data, string ...$keys): mixed
     {

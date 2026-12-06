@@ -24,6 +24,9 @@ final readonly class LoginAgeListener
 {
     public const SESSION_KEY = 'zentask_logged_in_at';
 
+    /** Where the firewall `main` keeps the logged-in user (`ContextListener`). */
+    private const TOKEN_KEY = '_security_main';
+
     /** 30 days, the same as `cookie_lifetime` in framework.yaml. */
     public const MAX_AGE = 2_592_000;
 
@@ -49,8 +52,14 @@ final readonly class LoginAgeListener
         }
 
         $session = $request->getSession();
+        if (!$session->has(self::TOKEN_KEY)) {
+            return;
+        }
+
+        // A login without a readable time, for example from before this check existed, is ended
+        // too: it would otherwise never end.
         $loggedInAt = $session->get(self::SESSION_KEY);
-        if (\is_int($loggedInAt) && $this->clock->now()->getTimestamp() - $loggedInAt >= self::MAX_AGE) {
+        if (!\is_int($loggedInAt) || $this->clock->now()->getTimestamp() - $loggedInAt >= self::MAX_AGE) {
             $session->invalidate();
         }
     }

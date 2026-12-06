@@ -91,7 +91,7 @@ final class AuthController
     #[Route('/api/login', name: 'api_login', methods: ['POST'])]
     #[OA\Post(
         summary: 'Log in',
-        description: 'Starts a session (cookie). A wrong username and a wrong password get the same 401. Send the password normalized to NFC.',
+        description: 'Starts a session (cookie). A wrong username and a wrong password get the same 401. The username is compared as sent: trim it first. Send the password normalized to NFC.',
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
             required: ['username', 'password'],
             properties: [
@@ -103,7 +103,11 @@ final class AuthController
         responses: [
             new OA\Response(response: 200, description: 'Logged in.', content: new Model(type: UserResponse::class)),
             new OA\Response(response: 400, ref: '#/components/responses/BadRequest'),
-            new OA\Response(response: 401, description: 'Wrong username or password.', content: new OA\JsonContent(ref: '#/components/schemas/Problem')),
+            new OA\Response(
+                response: 401,
+                description: 'Wrong username or password.',
+                content: new OA\MediaType(mediaType: 'application/problem+json', schema: new OA\Schema(ref: '#/components/schemas/Problem')),
+            ),
             new OA\Response(response: 403, ref: '#/components/responses/Forbidden'),
             new OA\Response(response: 415, ref: '#/components/responses/UnsupportedMediaType'),
             new OA\Response(response: 429, ref: '#/components/responses/TooManyRequests'),

@@ -208,26 +208,32 @@ final class RegisterTest extends ApiTestCase
         self::assertSame(['username' => 'new.user'], $this->json());
     }
 
+    /**
+     * @param list<string> $pointers the fields with an error
+     */
     #[DataProvider('bodiesThatAreNotAnObject')]
-    public function testABodyThatIsNotAnObjectIsAProblem(string $body, int $status): void
+    public function testABodyThatIsNotAnObjectIsAProblem(string $body, int $status, array $pointers): void
     {
         $this->postJson('/api/register', $body);
 
         self::assertResponseStatusCodeSame($status);
         self::assertResponseHeaderSame('Content-Type', 'application/problem+json');
+        if (422 === $status) {
+            self::assertSame($pointers, array_column($this->errors(), 'pointer'));
+        }
     }
 
     /**
-     * @return iterable<string, array{string, int}>
+     * @return iterable<string, array{string, int, list<string>}>
      */
     public static function bodiesThatAreNotAnObject(): iterable
     {
-        yield 'invalid JSON' => ['{"username":', 400];
+        yield 'invalid JSON' => ['{"username":', 400, []];
         // Valid JSON that is not an object is read as an object without fields: both are mandatory.
-        yield 'an empty array' => ['[]', 422];
-        yield 'a string' => ['"x"', 422];
-        yield 'null' => ['null', 422];
-        yield 'a null field' => ['{"username":null,"password":"correct horse battery"}', 422];
+        yield 'an empty array' => ['[]', 422, ['#/username', '#/password']];
+        yield 'a string' => ['"x"', 422, ['#/username', '#/password']];
+        yield 'null' => ['null', 422, ['#/username', '#/password']];
+        yield 'a null field' => ['{"username":null,"password":"correct horse battery"}', 422, ['#/username']];
     }
 
     public function testTheEleventhRegistrationInAnHourIsTooManyRequests(): void
@@ -247,6 +253,7 @@ final class RegisterTest extends ApiTestCase
         self::assertMatchesRegularExpression('/^[1-9][0-9]*$/', $retryAfter);
         // About an hour: Symfony rounds the end of the window up and the current time down, so
         // it can be one second more (RateLimitAttributeListener).
+        self::assertGreaterThan(3500, (int) $retryAfter);
         self::assertLessThanOrEqual(3601, (int) $retryAfter);
     }
 
