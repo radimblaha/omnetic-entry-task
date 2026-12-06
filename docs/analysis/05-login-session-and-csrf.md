@@ -157,7 +157,7 @@ GET /api/me origin=undefined sec-fetch-site=same-origin cookie=no
 
 - Only Chromium was tested. Safari and Firefox were not.
 - The PHPUnit tests use Symfony's mock session storage, not PostgreSQL; the database side was checked by hand on the running stack (above).
-- The 30-day limit itself (the login time checked on every request, ADR-018) is not built yet; only the cookie and garbage-collection lifetimes are set.
+- The 30-day limit itself (the login time checked on every request, ADR-018) was not built yet; only the cookie and garbage-collection lifetimes were set. Built in phase 2 (`LoginAgeListener`).
 - Throttling was tested per username and IP, all from one IP. Several IPs and a shared IP (NAT) were not, and production behind a reverse proxy needs trusted proxies for the per-IP limits to mean anything (see [Throttling](#2-throttling)).
 - The timing was measured with a few requests in dev mode, as a check of the source, not as a benchmark. The PHPUnit tests use lower hasher parameters, so they cannot check it.
 - Production behind a reverse proxy (trusted proxies, HTTPS, `Secure` cookie) was not tested.
