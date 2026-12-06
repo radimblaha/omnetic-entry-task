@@ -21,12 +21,19 @@ type CheckboxProps = Omit<ComponentProps<'input'>, 'type'>;
  */
 export function Checkbox({className, ...props}: CheckboxProps) {
   return (
-    <span className={cx('grid size-5 shrink-0 place-items-center', className)}>
+    // Faded while it waits, as a disabled button (`disabled:opacity-50`), the tick included;
+    // also with `aria-disabled`, which keeps the focus where `disabled` would drop it.
+    <span
+      className={cx(
+        'grid size-5 shrink-0 place-items-center has-disabled:opacity-50 has-aria-disabled:opacity-50',
+        className
+      )}
+    >
       <input
         type="checkbox"
         className={cx(
           // The `checked:` variants come after the plain colors in the CSS, so they win.
-          'peer col-start-1 row-start-1 cursor-pointer appearance-none checked:border-fill-brand checked:bg-fill-brand',
+          'peer col-start-1 row-start-1 cursor-pointer appearance-none checked:border-fill-brand checked:bg-fill-brand disabled:cursor-default aria-disabled:cursor-default',
           circle,
           uncheckedColors,
           focusRing

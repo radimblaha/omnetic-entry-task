@@ -7,7 +7,7 @@ import {TodoItem} from './TodoItem';
 
 type TodoListProps = {
   todos: Todo[];
-  /** The keys of the todos being changed, whose controls are disabled until the API answers. */
+  /** The keys of the todos being changed or deleted, whose actions wait for the API's answer. */
   busyKeys?: string[];
   onToggle: (todo: Todo) => void;
   onDelete: (todo: Todo) => void;

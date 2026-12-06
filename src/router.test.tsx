@@ -3,6 +3,7 @@ import {
   loggedInAs,
   loggedOut,
   networkFailure,
+  noTodos,
   problem,
   requestsTo,
   type MockRoutes,
@@ -109,7 +110,7 @@ describe('when the API cannot be reached at start', () => {
     ['a 500', {status: 500, body: problem(500)}],
     ['a network failure', networkFailure],
   ])('%s shows the start-up error page; "Try again" opens the app', async (_, failure) => {
-    const api: MockRoutes = {'GET /api/me': failure};
+    const api: MockRoutes = {'GET /api/me': failure, ...noTodos};
     renderApp('/', {api});
 
     expect(await screen.findByRole('alert')).toHaveTextContent(unreachable);

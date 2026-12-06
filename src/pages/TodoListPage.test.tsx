@@ -81,7 +81,10 @@ describe('loading', () => {
 
   describe('when the todos cannot be loaded', () => {
     // React and the router log the error that the page then shows.
-    beforeEach(() => jest.spyOn(console, 'error').mockImplementation(() => {}));
+    beforeEach(() => {
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+      jest.spyOn(console, 'warn').mockImplementation(() => {});
+    });
     afterEach(() => jest.restoreAllMocks());
 
     test.each<[string, MockRoute, string]>([
@@ -210,14 +213,17 @@ describe('completing', () => {
     });
     fireEvent.click(checkbox);
 
-    await waitFor(() => expect(checkbox).toBeDisabled());
+    await waitFor(() => expect(checkbox).toHaveAttribute('aria-disabled', 'true'));
+    // Why not `disabled`: a disabled checkbox loses the focus.
+    fireEvent.click(checkbox);
+    expect(requestsTo('PATCH /api/todos/ZEN00002')).toHaveLength(1);
     // Not optimistic: the todo stays where it is until the API answers.
     expect(checkbox).not.toBeChecked();
     expect(checkbox.closest('li')).toHaveAttribute('aria-busy', 'true');
     // The other todos can still be changed.
     expect(
       screen.getByRole('checkbox', {name: 'Complete Meeting with the contributors'})
-    ).toBeEnabled();
+    ).not.toHaveAttribute('aria-disabled');
     const menu = await openMenu('Work on the first book chapter');
     expect(within(menu).getByRole('menuitem', {name: 'Complete'})).toHaveAttribute(
       'aria-disabled',
@@ -229,7 +235,7 @@ describe('completing', () => {
     await waitFor(() =>
       expect(
         screen.getByRole('checkbox', {name: 'Complete Work on the first book chapter'})
-      ).toBeEnabled()
+      ).not.toHaveAttribute('aria-disabled')
     );
   });
 
@@ -326,6 +332,43 @@ describe('deleting', () => {
     await deleteTodo('Meeting with the contributors');
     await waitFor(() => expect(screen.getByRole('link', {name: /Add task/})).toHaveFocus());
     expect(screen.getByText('A fresh start!')).toBeInTheDocument();
+  });
+
+  test('while a delete runs, the todo cannot be deleted or changed again', async () => {
+    const {routes, todos} = await renderList([aTodo()]);
+    const answer = deferred<MockResponse>();
+    routes['DELETE /api/todos/ZEN00001'] = async () => {
+      const response = await answer.promise;
+      todos.delete('ZEN00001');
+      return response;
+    };
+
+    let menu = await openMenu('Write the outline');
+    fireEvent.click(within(menu).getByRole('menuitem', {name: 'Delete'}));
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {name: 'Delete'})
+    );
+    await waitFor(() => expect(requestsTo('DELETE /api/todos/ZEN00001')).toHaveLength(1));
+
+    // Why: a second delete would answer 404, "This task no longer exists.", for a todo the user
+    // has just deleted.
+    const checkbox = screen.getByRole('checkbox', {name: 'Complete Write the outline'});
+    expect(checkbox).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(checkbox);
+    menu = await openMenu('Write the outline');
+    expect(within(menu).getByRole('menuitem', {name: 'Delete'})).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+    expect(within(menu).getByRole('menuitem', {name: 'Complete'})).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+    fireEvent.keyDown(menu, {key: 'Escape'});
+    expect(requestsTo('PATCH /api/todos/ZEN00001')).toHaveLength(0);
+
+    await act(async () => answer.resolve({status: 204}));
+    await waitFor(() => expect(screen.getByText('A fresh start!')).toBeInTheDocument());
   });
 
   test('a failed delete shows a toast and keeps the todo', async () => {

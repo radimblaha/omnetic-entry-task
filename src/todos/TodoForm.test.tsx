@@ -102,6 +102,8 @@ describe('new task', () => {
 
     await waitFor(() => expect(titleField()).toHaveAccessibleDescription('Use a single line.'));
     expect(router.state.location.pathname).toBe('/new');
+    // Why: as with the form's own errors, the field to correct gets the focus.
+    expect(titleField()).toHaveFocus();
   });
 
   test.each<[string, MockRoute, string]>([
@@ -226,6 +228,51 @@ describe('edit task', () => {
   });
 });
 
+describe('while saving', () => {
+  test('leaving the page waits for the answer, without asking', async () => {
+    const {routes, router} = await renderForm('/todos/ZEN00002/edit');
+    const answer = deferred<MockResponse>();
+    routes['PATCH /api/todos/ZEN00002'] = () => answer.promise;
+    type(titleField(), 'Call the printer again');
+    fireEvent.click(screen.getByRole('button', {name: 'Save changes'}));
+    await waitFor(() => expect(requestsTo('PATCH /api/todos/ZEN00002')).toHaveLength(1));
+
+    fireEvent.click(screen.getByRole('link', {name: 'Back'}));
+
+    // Why: "What you changed will be lost" would not be true while the changes are being saved,
+    // and the answer is shown on this page (a field error) or opens the list.
+    await act(async () => {});
+    expect(unsavedDialog()).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/todos/ZEN00002/edit');
+
+    await act(async () =>
+      answer.resolve({status: 200, body: {...todo, title: 'Call the printer again'}})
+    );
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+  });
+
+  test('a save that answers after the user has left does not move them again', async () => {
+    const {routes, router} = await renderForm('/todos/ZEN00002/edit');
+    const answer = deferred<MockResponse>();
+    routes['PATCH /api/todos/ZEN00002'] = () => answer.promise;
+    type(titleField(), 'Call the printer again');
+    fireEvent.click(screen.getByRole('button', {name: 'Save changes'}));
+    await waitFor(() => expect(requestsTo('PATCH /api/todos/ZEN00002')).toHaveLength(1));
+    // Left in a way that passes the blocker, and started a new task there.
+    await act(() => router.navigate({to: '/new', ignoreBlocker: true}));
+    type(titleField(), 'Buy paper');
+
+    await act(async () =>
+      answer.resolve({status: 200, body: {...todo, title: 'Call the printer again'}})
+    );
+
+    // Why: opening the list after saving belongs to the form that saved. Done from here, it
+    // would also pass this form's blocker and lose what the user is typing now.
+    expect(router.state.location.pathname).toBe('/new');
+    expect(titleField()).toHaveValue('Buy paper');
+  });
+});
+
 describe('unsaved changes', () => {
   test.each([
     ['"Discard changes"', () => screen.getByRole('button', {name: 'Discard changes'})],
@@ -277,9 +324,9 @@ describe('unsaved changes', () => {
     const beforeUnload = () =>
       router.history._getBlockers().map((blocker) => blocker.enableBeforeUnload);
 
-    expect(beforeUnload()).toEqual([false]);
+    expect(beforeUnload()).not.toContain(true);
     type(titleField(), 'Call the printer again');
-    await waitFor(() => expect(beforeUnload()).toEqual([true]));
+    await waitFor(() => expect(beforeUnload()).toContain(true));
   });
 
   test('a session that ends while the form is changed opens the login page without asking', async () => {

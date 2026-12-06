@@ -1,6 +1,6 @@
 import type {ReactNode} from 'react';
 import {act, renderHook} from '@testing-library/react';
-import {QueryClientProvider, QueryObserver} from '@tanstack/react-query';
+import {QueryClientProvider, QueryObserver, type QueryClient} from '@tanstack/react-query';
 import {ApiError, NetworkError} from '../api/client';
 import {createQueryClient} from '../api/queryClient';
 import type {Todo} from '../api/types';
@@ -47,6 +47,25 @@ test('the list and a todo have keys that do not overlap, and stay fresh for 10 s
   expect(todoQueryOptions('ZEN00006').staleTime).toBe(10_000);
 });
 
+test.each<[string, string, (queryClient: QueryClient) => Promise<unknown>]>([
+  ['the list', 'GET /api/todos', (queryClient) => queryClient.query(todoListQueryOptions)],
+  [
+    'a todo',
+    'GET /api/todos/ZEN00001',
+    (queryClient) => queryClient.query(todoQueryOptions('ZEN00001')),
+  ],
+])('%s is not retried when it fails', async (_, route, load) => {
+  mockApi({[route]: {status: 500, body: problem(500)}});
+  // The app's client, which retries a 5xx three times by default.
+  const queryClient = createQueryClient();
+
+  await expect(load(queryClient)).rejects.toThrow();
+
+  // Why: the route loaders fetch with these options, and the page shows "Loading…" until they
+  // give up: three retries with back-off would keep the error from the user for about 7 s.
+  expect(requestsTo(route)).toHaveLength(1);
+});
+
 test('creating a todo adds it to the cached list and caches its detail', async () => {
   const created = aTodo({key: 'ZEN00003', title: 'Buy paper'});
   const {queryClient, wrapper} = setUp({'POST /api/todos': {status: 201, body: created}});
@@ -71,6 +90,17 @@ test('changing a todo replaces it in the cached list and in its detail', async (
   expect(listOf(queryClient)).toEqual([changed, second]);
   expect(queryClient.getQueryData(todoQueryKey(first.key))).toEqual(changed);
   expect(listIsInvalidated(queryClient)).toBe(true);
+});
+
+test('a change to a todo that is not in the cached list does not add it', async () => {
+  const third = aTodo({key: 'ZEN00003'});
+  const {queryClient, wrapper} = setUp({'PATCH /api/todos/ZEN00003': {status: 200, body: third}});
+  const {result} = renderHook(() => useUpdateTodo(), {wrapper});
+
+  await act(() => result.current.mutateAsync({key: third.key, changes: {title: third.title}}));
+
+  // Why: a change that answers after the todo was deleted here would bring it back to the list.
+  expect(listOf(queryClient)).toEqual([first, second]);
 });
 
 test('deleting a todo removes it from the cached list and forgets its detail', async () => {

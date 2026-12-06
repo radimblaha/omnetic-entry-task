@@ -3,6 +3,7 @@ import {
   loggedInAs,
   loggedOut,
   networkFailure,
+  noTodos,
   problem,
   requestsTo,
   type MockRoute,
@@ -15,7 +16,7 @@ import {findToast, renderApp} from '../test/render';
  * ends the session, so `GET /api/me` answers 401 afterwards.
  */
 async function renderAsMia(logout?: MockRoute) {
-  const api: MockRoutes = {...loggedInAs({username: 'mia.k'})};
+  const api: MockRoutes = {...loggedInAs({username: 'mia.k'}), ...noTodos};
   api['POST /api/logout'] =
     logout ??
     (() => {

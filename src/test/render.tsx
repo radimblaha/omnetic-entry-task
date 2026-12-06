@@ -9,16 +9,18 @@ import {
 } from '@tanstack/react-router';
 import '../i18n/i18n';
 import {AppProviders, createApp} from '../AppProviders';
-import {loggedInAs, mockApi, type MockRoutes} from './apiMock';
+import {loggedInAs, mockApi, noTodos, type MockRoutes} from './apiMock';
 
 /**
  * The whole app at `path`, against a fake API (`api`, see `mockApi`); by default the test user
- * is logged in, has no todos, and nothing else answers. The returned router tells where it went;
- * its context has the query client. Failed queries are not retried, so errors show at once.
+ * is logged in, has no todos, and nothing else answers. `api` is used as it is, not copied, so a
+ * test can change an answer midway. The returned router tells where it went; its context has the
+ * query client. Failed queries are not retried, so errors show at once.
  */
-export function renderApp(path: string, {api = loggedInAs()}: {api?: MockRoutes} = {}) {
-  // Added to `api` itself, not to a copy: tests change `api` midway.
-  api['GET /api/todos'] ??= {status: 200, body: []};
+export function renderApp(
+  path: string,
+  {api = {...loggedInAs(), ...noTodos}}: {api?: MockRoutes} = {}
+) {
   mockApi(api);
   const {queryClient, router} = createApp(createMemoryHistory({initialEntries: [path]}));
   queryClient.setDefaultOptions({queries: {retry: false}});

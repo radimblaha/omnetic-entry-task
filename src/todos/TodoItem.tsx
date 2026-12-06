@@ -14,7 +14,7 @@ import {cx, focusRing, todoKeyClass} from '../components/styles';
 
 type TodoItemProps = {
   todo: Todo;
-  /** Being changed: completing is disabled until the API answers. */
+  /** Being changed or deleted: completing and deleting wait until the API answers. */
   busy?: boolean;
   onToggle: (todo: Todo) => void;
   onDelete: (todo: Todo) => void;
@@ -58,8 +58,11 @@ export function TodoItem({todo, busy = false, onToggle, onDelete}: TodoItemProps
       <Checkbox
         className="mt-0.5"
         checked={todo.completed}
-        disabled={busy}
-        onChange={() => onToggle(todo)}
+        // `aria-disabled`, not `disabled`: a disabled control loses the focus.
+        aria-disabled={busy || undefined}
+        onChange={() => {
+          if (!busy) onToggle(todo);
+        }}
         aria-label={t('todo.checkbox', {title: todo.title})}
       />
       <div className="min-w-0 flex-1">
@@ -117,6 +120,7 @@ export function TodoItem({todo, busy = false, onToggle, onDelete}: TodoItemProps
           </DropdownMenuItem>
           <DropdownMenuItem
             variant="danger"
+            disabled={busy}
             onSelect={() => {
               deleteChosen.current = true;
             }}

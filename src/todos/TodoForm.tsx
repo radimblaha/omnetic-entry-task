@@ -55,51 +55,66 @@ export function TodoForm({todo}: {todo?: Todo}) {
   const onError = (error: unknown) => {
     if (isApiError(error) && error.status === 422) {
       const fields = FIELDS.filter((field) => error.fieldErrors[field] !== undefined);
-      for (const field of fields) {
-        setError(field, {type: 'server', message: error.fieldErrors[field]});
-      }
+      fields.forEach((field, index) => {
+        // The first field to correct gets the focus, as with the form's own errors.
+        setError(
+          field,
+          {type: 'server', message: error.fieldErrors[field]},
+          {shouldFocus: index === 0}
+        );
+      });
       if (fields.length > 0) {
         return;
       }
     }
     showTodoError(error);
-    // Deleted in the meantime: there is nothing left to save.
-    if (todo && isApiError(error) && error.status === 404) {
-      void leave(todo.key);
-    }
   };
   const create = useCreateTodo({onError});
   const update = useUpdateTodo({onError});
 
-  // Asks before leaving a changed form for another page of the app. `isDirty` is read here,
-  // during render, so React Hook Form keeps it current (its `formState` is a proxy that tracks
+  // While the form is being saved, leaving it for another page of the app waits: the answer is
+  // shown here (a field error) or opens the list, and "What you changed will be lost" would not
+  // be true. Logging out and the end of the session still leave (`ignoreBlocker`).
+  useBlocker({shouldBlockFn: () => isSubmitting, enableBeforeUnload: false});
+  // Otherwise asks before leaving a changed form. `isDirty` and `isSubmitting` are read here,
+  // during render, so React Hook Form keeps them current (its `formState` is a proxy that tracks
   // what the render reads). The browser's own "leave site?" only while changed too: it is on by
   // default. Browser Back is blocked by the browser history only, so tests cannot check it.
   const blocker = useBlocker({
-    shouldBlockFn: () => isDirty,
+    shouldBlockFn: () => isDirty && !isSubmitting,
     enableBeforeUnload: isDirty,
     withResolver: true,
   });
 
-  const save = async (values: TodoValues) => {
-    try {
+  // Opening the list goes into `mutate`'s own callbacks, which run only while this form is shown:
+  // a save that answers after the user has left must not move them again. The promise settles
+  // when the list is open or the error shown, so `isSubmitting` lasts until then.
+  const save = (values: TodoValues) =>
+    new Promise<void>((resolve) => {
+      const callbacks = {
+        onSuccess: async () => {
+          // The blockers registered by the last render still see the form as changed.
+          await navigate({to: '/', ignoreBlocker: true});
+          resolve();
+        },
+        onError: (error: unknown) => {
+          // Deleted in the meantime: there is nothing left to save.
+          if (todo && isApiError(error) && error.status === 404) {
+            void leave(todo.key);
+          }
+          resolve();
+        },
+      };
       if (todo) {
-        await update.mutateAsync({key: todo.key, changes: values});
+        update.mutate({key: todo.key, changes: values}, callbacks);
       } else {
-        await create.mutateAsync(values);
+        create.mutate(values, callbacks);
       }
-    } catch {
-      // `onError` has handled it.
-      return;
-    }
-    // Saved: the blocker registered by the last render still sees the form as changed.
-    await navigate({to: '/', ignoreBlocker: true});
-  };
+    });
 
   return (
     // The schema's output, trimmed and with `null` for no description, is what `handleSubmit`
-    // passes on. It is awaited, so `isSubmitting` lasts until the list opens and a second click
-    // sends nothing.
+    // passes on. `save` is awaited, so a second click sends nothing.
     <form noValidate onSubmit={handleSubmit(save)}>
       <TextField
         label={t('todoForm.title')}

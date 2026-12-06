@@ -28,6 +28,12 @@ export function loggedInAs(user: User = testUser): MockRoutes {
   return {'GET /api/me': {status: 200, body: user}};
 }
 
+/**
+ * `GET /api/todos` answering with no todos, for tests that open the list without being about it.
+ * Not answered by default, so a test does not fetch the list unnoticed.
+ */
+export const noTodos: MockRoutes = {'GET /api/todos': {status: 200, body: []}};
+
 /** `GET /api/me` answering that there is no session. */
 export const loggedOut: MockRoutes = {'GET /api/me': {status: 401, body: problem(401)}};
 

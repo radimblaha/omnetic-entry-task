@@ -2,6 +2,7 @@ import {fireEvent, screen, waitFor} from '@testing-library/react';
 import {
   loggedOut,
   networkFailure,
+  noTodos,
   problem,
   requestsTo,
   type MockRoute,
@@ -18,7 +19,7 @@ const TAKEN = 'This username is already taken.';
 
 /** The registration page with no session, and `POST /api/register` answering with `answer`. */
 async function renderRegister(answer: MockRoute) {
-  const api: MockRoutes = {...loggedOut, 'POST /api/register': answer};
+  const api: MockRoutes = {...loggedOut, ...noTodos, 'POST /api/register': answer};
   const router = renderApp('/register', {api});
   await screen.findByRole('heading', {level: 1, name: 'Create your account!'});
   return router;
@@ -80,6 +81,8 @@ test('a taken username is shown under the field, with the hint still there', asy
   expect(usernameField()).toHaveAttribute('aria-invalid', 'true');
   expect(screen.getByText(USERNAME_HINT)).toBeVisible();
   expect(router.state.location.pathname).toBe('/register');
+  // Why: as with the form's own errors, the field to correct gets the focus.
+  expect(usernameField()).toHaveFocus();
 });
 
 test('field errors from the server go under their fields', async () => {

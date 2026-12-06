@@ -10,6 +10,7 @@ import {AddIcon} from '../components/icons';
 import {cx, pageHeading} from '../components/styles';
 import {DeleteTodoDialog} from '../todos/DeleteTodoDialog';
 import {
+  deleteTodoMutationKey,
   todoListQueryOptions,
   updateTodoMutationKey,
   useDeleteTodo,
@@ -36,11 +37,16 @@ export function TodoListPage() {
   const showTodoError = useTodoErrorToast();
   const update = useUpdateTodo({onError: showTodoError});
   const remove = useDeleteTodo({onError: showTodoError});
-  // The todos being changed right now: their controls wait for the answer.
+  // The todos being changed or deleted right now: their actions wait for the answer.
   const changing = useMutationState({
     filters: {mutationKey: updateTodoMutationKey, status: 'pending'},
     select: (mutation) => (mutation.state.variables as {key: string}).key,
   });
+  const deletingKeys = useMutationState({
+    filters: {mutationKey: deleteTodoMutationKey, status: 'pending'},
+    select: (mutation) => mutation.state.variables as string,
+  });
+  const busyKeys = [...changing, ...deletingKeys];
 
   const toggle = (todo: Todo) =>
     update.mutate({key: todo.key, changes: {completed: !todo.completed}});
@@ -85,7 +91,7 @@ export function TodoListPage() {
         </Link>
       </div>
       <div ref={list}>
-        <TodoList todos={todos} busyKeys={changing} onToggle={toggle} onDelete={startDelete} />
+        <TodoList todos={todos} busyKeys={busyKeys} onToggle={toggle} onDelete={startDelete} />
       </div>
       <DeleteTodoDialog
         todo={deleting}

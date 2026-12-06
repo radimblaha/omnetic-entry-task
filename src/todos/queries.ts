@@ -17,6 +17,10 @@ export const todoQueryKey = (key: string) => ['todos', 'detail', key] as const;
 // The route loaders fetch the data before a page shows, and the page then reads it with a query.
 // Without a `staleTime`, the page's query would find the loader's answer stale at once and fetch
 // it a second time. The mutations update the cache themselves, so 10 s is short enough.
+//
+// Not retried, as the session check is not (ADR-026): the page shows "Loading…" until the loader
+// has an answer, and three retries with back-off would keep an error from the user for about
+// 7 s. The user reloads instead.
 const STALE_TIME = 10_000;
 
 /** All of the user's todos, `GET /api/todos`. */
@@ -24,6 +28,7 @@ export const todoListQueryOptions = queryOptions({
   queryKey: todoListQueryKey,
   queryFn: api.listTodos,
   staleTime: STALE_TIME,
+  retry: false,
 });
 
 /** One todo, `GET /api/todos/{key}`. */
@@ -32,17 +37,20 @@ export function todoQueryOptions(key: string) {
     queryKey: todoQueryKey(key),
     queryFn: () => api.getTodo(key),
     staleTime: STALE_TIME,
+    retry: false,
   });
 }
 
-/** Puts a todo the API returned into the cache: its detail, and its row in the list. */
-function cacheTodo(queryClient: QueryClient, todo: Todo) {
+/**
+ * Puts a todo the API returned into the cache: its detail, and its row in the list. A new todo
+ * is added to the list; a changed one only replaces its row, so a change that answers after the
+ * todo was deleted here does not bring it back.
+ */
+function cacheTodo(queryClient: QueryClient, todo: Todo, {created}: {created: boolean}) {
   queryClient.setQueryData(todoQueryKey(todo.key), todo);
   queryClient.setQueryData<Todo[]>(todoListQueryKey, (list) => {
     if (!list) return list;
-    return list.some((item) => item.key === todo.key)
-      ? list.map((item) => (item.key === todo.key ? todo : item))
-      : [...list, todo];
+    return created ? [...list, todo] : list.map((item) => (item.key === todo.key ? todo : item));
   });
 }
 
@@ -66,8 +74,11 @@ function refreshListIfGone(queryClient: QueryClient, error: unknown) {
 }
 
 /**
- * What a page does when a change fails. Given to the hook rather than to `mutate`: `mutate`'s own
- * callbacks run only for the latest call, so a failure of an earlier toggle would go unreported.
+ * What a page reports when a change fails: a toast, a field error. Given to the hook rather than
+ * to `mutate`, as `mutate`'s own callbacks run only for the latest call, so a failure of an
+ * earlier toggle would go unreported, and only while the page is shown. Navigation is the
+ * opposite: it goes into `mutate`'s callbacks, so that a change answering after the user has
+ * left does not move them again.
  */
 type MutationOptions = {onError?: (error: unknown) => void};
 
@@ -77,25 +88,26 @@ export function useCreateTodo({onError}: MutationOptions = {}) {
   return useMutation({
     mutationFn: (todo: CreateTodoRequest) => api.createTodo(todo),
     onSuccess: (todo) => {
-      cacheTodo(queryClient, todo);
+      cacheTodo(queryClient, todo, {created: true});
       refreshList(queryClient);
     },
     onError,
   });
 }
 
+// Keys of their own, so that the list can tell which of its todos are being changed or deleted.
 export const updateTodoMutationKey = ['todos', 'update'] as const;
+export const deleteTodoMutationKey = ['todos', 'delete'] as const;
 
 /** `PATCH /api/todos/{key}`: only the fields in `changes` change (ADR-031). */
 export function useUpdateTodo({onError}: MutationOptions = {}) {
   const queryClient = useQueryClient();
   return useMutation({
-    // A key of its own, so that the list can tell which of its todos is being changed.
     mutationKey: updateTodoMutationKey,
     mutationFn: ({key, changes}: {key: string; changes: UpdateTodoRequest}) =>
       api.updateTodo(key, changes),
     onSuccess: (todo) => {
-      cacheTodo(queryClient, todo);
+      cacheTodo(queryClient, todo, {created: false});
       refreshList(queryClient);
     },
     onError: (error) => {
@@ -109,6 +121,7 @@ export function useUpdateTodo({onError}: MutationOptions = {}) {
 export function useDeleteTodo({onError}: MutationOptions = {}) {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: deleteTodoMutationKey,
     mutationFn: (key: string) => api.deleteTodo(key),
     onSuccess: (_, key) => {
       queryClient.setQueryData<Todo[]>(todoListQueryKey, (list) =>

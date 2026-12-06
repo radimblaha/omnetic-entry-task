@@ -35,15 +35,20 @@ export function TodoDetailPage() {
 
   const showTodoError = useTodoErrorToast();
   const leave = useLeaveTodo();
-  const onError = (error: unknown) => {
-    showTodoError(error);
+  const update = useUpdateTodo({onError: showTodoError});
+  const remove = useDeleteTodo({onError: showTodoError});
+  // While a change runs, the actions wait. They are marked with `aria-disabled` rather than
+  // `disabled`, which would drop the focus to the page: the toggle's, and Delete's, to which the
+  // confirm dialog gives it back.
+  const busy = update.isPending || remove.isPending;
+
+  // Opening the list goes into `mutate`'s own callbacks, which run only while this page is
+  // shown: a change that answers after the user has left must not move them again.
+  const leaveIfGone = (error: unknown) => {
     if (isApiError(error) && error.status === 404) {
-      void leave(key);
+      void leave(todo.key);
     }
   };
-  const update = useUpdateTodo({onError});
-  const remove = useDeleteTodo({onError});
-  const busy = update.isPending || remove.isPending;
 
   return (
     <Card>
@@ -66,10 +71,16 @@ export function TodoDetailPage() {
         {/* The prototype's `.tog`: a button whose text says what it does; the mark shows the state. */}
         <button
           type="button"
-          disabled={busy}
-          onClick={() => update.mutate({key: todo.key, changes: {completed: !todo.completed}})}
+          aria-disabled={busy || undefined}
+          onClick={() => {
+            if (busy) return;
+            update.mutate(
+              {key: todo.key, changes: {completed: !todo.completed}},
+              {onError: leaveIfGone}
+            );
+          }}
           className={cx(
-            'inline-flex items-center gap-2 rounded-sm px-2 text-small font-alternative disabled:opacity-50',
+            'inline-flex items-center gap-2 rounded-sm px-2 text-small font-alternative aria-disabled:cursor-default aria-disabled:opacity-50',
             focusRing
           )}
         >
@@ -79,8 +90,10 @@ export function TodoDetailPage() {
         <Button
           variant="danger"
           className={fullWidthOnMobile}
-          disabled={busy}
-          onClick={() => setDeleting(true)}
+          aria-disabled={busy || undefined}
+          onClick={() => {
+            if (!busy) setDeleting(true);
+          }}
         >
           {t('todo.delete')}
         </Button>
@@ -89,7 +102,10 @@ export function TodoDetailPage() {
         todo={deleting ? todo : null}
         onConfirm={() => {
           setDeleting(false);
-          remove.mutate(todo.key, {onSuccess: () => void leave(todo.key)});
+          remove.mutate(todo.key, {
+            onSuccess: () => void leave(todo.key),
+            onError: leaveIfGone,
+          });
         }}
         onCancel={() => setDeleting(false)}
       />

@@ -2,11 +2,13 @@ import {act, screen, waitFor} from '@testing-library/react';
 import {ApiError} from '../api/client';
 import {loggedInAs, loggedOut, problem, requestsTo} from '../test/apiMock';
 import {renderApp} from '../test/render';
+import {aTodo, todoBackend} from '../test/todos';
 import {endSession, meQueryKey} from './session';
 
 /** The app on its list page with `mia.k` logged in; `api` can be changed afterwards. */
 async function renderLoggedIn() {
-  const api = {...loggedInAs({username: 'mia.k'})};
+  // The list, and the todo one test opens, answer as the API would.
+  const api = {...todoBackend([aTodo()]).routes, ...loggedInAs({username: 'mia.k'})};
   const router = renderApp('/', {api});
   expect(await screen.findByRole('heading', {level: 1})).toHaveTextContent('Hello mia.k!');
   const {queryClient} = router.options.context;

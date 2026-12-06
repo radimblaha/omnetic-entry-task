@@ -60,9 +60,14 @@ export function RegisterForm() {
       }
       if (isApiError(error) && error.status === 422) {
         const fields = FIELDS.filter((field) => error.fieldErrors[field] !== undefined);
-        for (const field of fields) {
-          setError(field, {type: 'server', message: error.fieldErrors[field]});
-        }
+        fields.forEach((field, index) => {
+          // The first field to correct gets the focus, as with the form's own errors.
+          setError(
+            field,
+            {type: 'server', message: error.fieldErrors[field]},
+            {shouldFocus: index === 0}
+          );
+        });
         if (fields.length > 0) {
           return;
         }

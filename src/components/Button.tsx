@@ -21,7 +21,7 @@ type ButtonStyle = {
  */
 export function buttonClassName({variant = 'primary', fullWidth = false}: ButtonStyle = {}) {
   return cx(
-    'inline-flex items-center justify-center gap-2 rounded-button px-5 py-2.5 text-small font-alternative disabled:opacity-50',
+    'inline-flex items-center justify-center gap-2 rounded-button px-5 py-2.5 text-small font-alternative disabled:opacity-50 aria-disabled:cursor-default aria-disabled:opacity-50',
     variants[variant],
     fullWidth && 'w-full',
     focusRing
@@ -30,7 +30,11 @@ export function buttonClassName({variant = 'primary', fullWidth = false}: Button
 
 type ButtonProps = ComponentProps<'button'> & ButtonStyle;
 
-/** A button as the prototype's `.btn`. It is `type="button"` unless told otherwise. */
+/**
+ * A button as the prototype's `.btn`. It is `type="button"` unless told otherwise. A button that
+ * must keep the focus while it waits gets `aria-disabled` and ignores clicks itself; it looks
+ * the same as a disabled one.
+ */
 export function Button({variant, fullWidth, type = 'button', className, ...props}: ButtonProps) {
   return (
     <button

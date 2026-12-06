@@ -7,8 +7,11 @@ import {z} from 'zod';
 const SINGLE_LINE = /^[^\r\n]*$/;
 
 /**
- * A todo (ADR-023). Both fields are trimmed (`String.prototype.trim`, which also removes
- * no-break and other Unicode spaces, as the backend's `mb_trim` does). The title gets one
+ * A todo (ADR-023). Both fields are trimmed with `String.prototype.trim`, which removes nearly
+ * the same characters as the backend's `mb_trim`, no-break and other Unicode spaces included.
+ * They differ in three (checked with Node 22 and PHP 8.5): JS trims U+FEFF and `mb_trim` does
+ * not; `mb_trim` trims U+0085 and U+180E and JS does not. Where they differ, the backend's answer
+ * decides, with the same messages under the fields. The title gets one
  * message, the first rule it breaks: empty, then a line break, then the length (`abort` stops its
  * checks at the first failure). An empty description becomes `null`, as the API stores it.
  * Lengths are counted in Unicode code points (Zod 4.6 does, `codePointLength` in its

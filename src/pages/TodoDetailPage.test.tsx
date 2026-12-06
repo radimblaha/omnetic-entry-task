@@ -65,7 +65,10 @@ test('a todo that does not exist shows the not-found card under the top bar', as
 
 describe('when the todo cannot be loaded', () => {
   // React and the router log the error that the page then shows.
-  beforeEach(() => jest.spyOn(console, 'error').mockImplementation(() => {}));
+  beforeEach(() => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+  });
   afterEach(() => jest.restoreAllMocks());
 
   test.each<[string, MockRoute, string]>([
@@ -109,18 +112,64 @@ test('the toggle completes the todo through the API, and then says what it will 
   expect(requestsTo('PATCH /api/todos/ZEN00002')[1]).toEqual({body: {completed: false}});
 });
 
-test('while the change runs, the toggle is disabled and unchanged', async () => {
+test('while the change runs, the toggle waits, unchanged, and keeps the focus', async () => {
   const {routes} = await renderDetail();
   const answer = deferred<MockResponse>();
   routes['PATCH /api/todos/ZEN00002'] = () => answer.promise;
+  const toggle = screen.getByRole('button', {name: 'Mark as completed'});
+  toggle.focus();
 
-  fireEvent.click(screen.getByRole('button', {name: 'Mark as completed'}));
+  fireEvent.click(toggle);
 
-  await waitFor(() =>
-    expect(screen.getByRole('button', {name: 'Mark as completed'})).toBeDisabled()
-  );
+  await waitFor(() => expect(toggle).toHaveAttribute('aria-disabled', 'true'));
+  // Why not `disabled`: a disabled button loses the focus, and keyboard users with it their place.
+  expect(toggle).toHaveFocus();
+  fireEvent.click(toggle);
+  expect(requestsTo('PATCH /api/todos/ZEN00002')).toHaveLength(1);
+
   await act(async () => answer.resolve({status: 200, body: completed(todo)}));
-  expect(await screen.findByRole('button', {name: 'Mark as incomplete'})).toBeEnabled();
+  const done = await screen.findByRole('button', {name: 'Mark as incomplete'});
+  expect(done).not.toHaveAttribute('aria-disabled');
+  expect(done).toHaveFocus();
+});
+
+test('while a delete runs, focus stays on Delete, which waits, also when the delete fails', async () => {
+  const {routes} = await renderDetail();
+  const answer = deferred<MockResponse>();
+  routes['DELETE /api/todos/ZEN00002'] = () => answer.promise;
+  const deleteButton = screen.getByRole('button', {name: 'Delete'});
+  // As a click does in most browsers; jsdom's click does not move the focus.
+  deleteButton.focus();
+
+  fireEvent.click(deleteButton);
+  fireEvent.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', {name: 'Delete'})
+  );
+
+  // Why: the dialog gives the focus back to Delete. Disabled, it would drop it to the page.
+  await waitFor(() => expect(deleteButton).toHaveFocus());
+  expect(deleteButton).toHaveAttribute('aria-disabled', 'true');
+  fireEvent.click(deleteButton);
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+
+  await act(async () => answer.resolve({status: 500, body: problem(500)}));
+  expect(await findToast()).toHaveTextContent('Something went wrong. Please try again.');
+  expect(deleteButton).toHaveFocus();
+  expect(deleteButton).not.toHaveAttribute('aria-disabled');
+});
+
+test('a change that fails after the user has left does not move them again', async () => {
+  const {router, routes} = await renderDetail();
+  const answer = deferred<MockResponse>();
+  routes['PATCH /api/todos/ZEN00002'] = () => answer.promise;
+  fireEvent.click(screen.getByRole('button', {name: 'Mark as completed'}));
+  await act(() => router.navigate({to: '/new'}));
+
+  await act(async () => answer.resolve({status: 404, body: problem(404)}));
+
+  // Why: the toast still reports it, but opening the list belongs to the page that is gone.
+  expect(await findToast()).toHaveTextContent('This task no longer exists.');
+  expect(router.state.location.pathname).toBe('/new');
 });
 
 test('Delete asks first, deletes through the API, then opens the list', async () => {
