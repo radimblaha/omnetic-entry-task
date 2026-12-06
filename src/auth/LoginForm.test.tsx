@@ -58,12 +58,12 @@ test('sends the username trimmed and the password in NFC, not trimmed', async ()
   await renderLogin({status: 200, body: mia});
 
   // "e" followed by a combining acute accent (NFD), with spaces around it.
-  submit('  mia.k  ', ' é password ');
+  submit('  mia.k  ', ' e\u0301 password ');
 
   await waitFor(() => expect(requestsTo('POST /api/login')).toHaveLength(1));
   expect(requestsTo('POST /api/login')[0].body).toEqual({
     username: 'mia.k',
-    password: ' é password ',
+    password: ' \u00e9 password ',
   });
 });
 
@@ -159,4 +159,40 @@ test.each([
 test('the form is left out of the React Compiler (ADR-027)', () => {
   // See src/forms/reactHookForm.test.tsx: a compiled component calls `_compilerRuntime.c`.
   expect(LoginForm.toString()).not.toMatch(/_compilerRuntime\.c\)\(\d+\)/);
+});
+
+test('a second click while the first submit runs sends nothing more', async () => {
+  await renderLogin({status: 401, body: problem(401)});
+
+  submit('mia.k', 'the right password');
+  fireEvent.click(screen.getByRole('button', {name: 'Log in'}));
+
+  expect(await screen.findByRole('alert')).toBeInTheDocument();
+  expect(requestsTo('POST /api/login')).toHaveLength(1);
+});
+
+test('a new submit removes the message of the previous one, also when it is not sent', async () => {
+  await renderLogin({status: 401, body: problem(401)});
+  submit('mia.k', 'not the password');
+  await screen.findByRole('alert');
+
+  submit('', 'not the password');
+
+  await waitFor(() =>
+    expect(usernameField()).toHaveAccessibleDescription('The field is mandatory')
+  );
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+test('the password of a failed attempt is not kept after leaving the page', async () => {
+  const router = await renderLogin({status: 401, body: problem(401)});
+  submit('mia.k', 'not the password');
+  await screen.findByRole('alert');
+
+  fireEvent.click(screen.getByRole('link', {name: 'Register'}));
+
+  await waitFor(() => expect(router.state.location.pathname).not.toBe('/login'));
+  await waitFor(() =>
+    expect(router.options.context.queryClient.getMutationCache().getAll()).toHaveLength(0)
+  );
 });

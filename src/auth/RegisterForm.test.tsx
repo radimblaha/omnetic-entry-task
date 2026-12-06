@@ -60,12 +60,12 @@ test('checks the rules before sending, and keeps the hints visible', async () =>
 test('sends the username trimmed and the password in NFC, not trimmed', async () => {
   await renderRegister({status: 201, body: mia});
 
-  submit('  mia.k  ', ` ${'é'.repeat(15)} `);
+  submit('  mia.k  ', ` ${'e\u0301'.repeat(15)} `);
 
   await waitFor(() => expect(requestsTo('POST /api/register')).toHaveLength(1));
   expect(requestsTo('POST /api/register')[0].body).toEqual({
     username: 'mia.k',
-    password: ` ${'é'.repeat(15)} `,
+    password: ` ${'\u00e9'.repeat(15)} `,
   });
 });
 
@@ -155,4 +155,27 @@ test('registering logs in and opens the list', async () => {
 test('the form is left out of the React Compiler (ADR-027)', () => {
   // See src/forms/reactHookForm.test.tsx: a compiled component calls `_compilerRuntime.c`.
   expect(RegisterForm.toString()).not.toMatch(/_compilerRuntime\.c\)\(\d+\)/);
+});
+
+test('a second click while the first submit runs sends nothing more', async () => {
+  await renderRegister({status: 429, body: problem(429)});
+
+  submit('mia.k', 'correct horse battery');
+  fireEvent.click(screen.getByRole('button', {name: 'Register'}));
+
+  expect(await screen.findByRole('alert')).toBeInTheDocument();
+  expect(requestsTo('POST /api/register')).toHaveLength(1);
+});
+
+test('the password of a failed attempt is not kept after leaving the page', async () => {
+  const router = await renderRegister({status: 429, body: problem(429)});
+  submit('mia.k', 'correct horse battery');
+  await screen.findByRole('alert');
+
+  fireEvent.click(screen.getByRole('link', {name: 'Log in'}));
+
+  await waitFor(() => expect(router.state.location.pathname).not.toBe('/register'));
+  await waitFor(() =>
+    expect(router.options.context.queryClient.getMutationCache().getAll()).toHaveLength(0)
+  );
 });

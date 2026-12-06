@@ -37,7 +37,7 @@ export function LoginForm({redirectTo}: {redirectTo?: string}) {
   const {
     register,
     handleSubmit,
-    formState: {errors},
+    formState: {errors, isSubmitting},
   } = useForm<LoginValues>({
     resolver: zodResolver(createLoginSchema(t)),
     defaultValues: {username: '', password: ''},
@@ -45,6 +45,8 @@ export function LoginForm({redirectTo}: {redirectTo?: string}) {
 
   const login = useMutation({
     mutationFn: api.login,
+    // Its state holds the password; dropped as soon as the form is gone, not after 5 minutes.
+    gcTime: 0,
     onSuccess: async (user) => {
       startSession(queryClient, user);
       // `href`, not `to`: the target carries its search and hash.
@@ -60,7 +62,17 @@ export function LoginForm({redirectTo}: {redirectTo?: string}) {
 
   return (
     // The schema's output, trimmed and normalized, is what `handleSubmit` passes on.
-    <form noValidate onSubmit={handleSubmit((values) => login.mutate(values))}>
+    <form
+      noValidate
+      onSubmit={(event) => {
+        // A new attempt: the message about the previous one goes, also when this one is not sent.
+        login.reset();
+        void handleSubmit(async (values) => {
+          // Awaited, so that `isSubmitting` lasts until the answer; `onError` handles a failure.
+          await login.mutateAsync(values).catch(() => {});
+        })(event);
+      }}
+    >
       {formError && (
         <p role="alert" className={cx('mb-4', errorText)}>
           {t(formError)}
@@ -80,7 +92,7 @@ export function LoginForm({redirectTo}: {redirectTo?: string}) {
         error={errors.password?.message}
         {...register('password')}
       />
-      <Button type="submit" fullWidth disabled={login.isPending}>
+      <Button type="submit" fullWidth disabled={isSubmitting || login.isPending}>
         {t('login.submit')}
         <ForwardIcon />
       </Button>

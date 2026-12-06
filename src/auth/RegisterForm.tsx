@@ -40,7 +40,7 @@ export function RegisterForm() {
     register,
     handleSubmit,
     setError,
-    formState: {errors},
+    formState: {errors, isSubmitting},
   } = useForm<RegisterValues>({
     resolver: zodResolver(createRegisterSchema(t)),
     defaultValues: {username: '', password: ''},
@@ -48,6 +48,8 @@ export function RegisterForm() {
 
   const registration = useMutation({
     mutationFn: api.register,
+    // Its state holds the password; dropped as soon as the form is gone, not after 5 minutes.
+    gcTime: 0,
     onSuccess: async (user) => {
       startSession(queryClient, user);
       await navigate({to: '/'});
@@ -71,7 +73,17 @@ export function RegisterForm() {
 
   return (
     // The schema's output, trimmed and normalized, is what `handleSubmit` passes on.
-    <form noValidate onSubmit={handleSubmit((values) => registration.mutate(values))}>
+    <form
+      noValidate
+      onSubmit={(event) => {
+        // A new attempt: the message about the previous one goes, also when this one is not sent.
+        registration.reset();
+        void handleSubmit(async (values) => {
+          // Awaited, so that `isSubmitting` lasts until the answer; `onError` handles a failure.
+          await registration.mutateAsync(values).catch(() => {});
+        })(event);
+      }}
+    >
       {isTooManyAttempts(registration.error) && (
         <p role="alert" className={cx('mb-4', errorText)}>
           {t('auth.tooManyAttempts')}
@@ -93,7 +105,7 @@ export function RegisterForm() {
         error={errors.password?.message}
         {...register('password')}
       />
-      <Button type="submit" fullWidth disabled={registration.isPending}>
+      <Button type="submit" fullWidth disabled={isSubmitting || registration.isPending}>
         {t('register.submit')}
         <ForwardIcon />
       </Button>

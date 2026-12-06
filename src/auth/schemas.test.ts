@@ -59,7 +59,7 @@ describe('registration, password (Unicode code points, after NFC)', () => {
     ['14 emoji', '😀'.repeat(14), PASSWORD_TOO_SHORT],
     ['129 code points', 'a'.repeat(128) + '😀', PASSWORD_TOO_LONG],
     // 16 code points as typed (NFD), 8 after NFC: counted after normalizing.
-    ['8 accented letters in NFD', 'é'.repeat(8), PASSWORD_TOO_SHORT],
+    ['8 accented letters in NFD', 'e\u0301'.repeat(8), PASSWORD_TOO_SHORT],
   ])('%s is refused with exactly one message: %s', (_, password, message) => {
     expect(messages({username: VALID_USERNAME, password}, 'password')).toEqual([message]);
   });
@@ -73,9 +73,9 @@ describe('registration, password (Unicode code points, after NFC)', () => {
   });
 
   test('is normalized to NFC and not trimmed', () => {
-    const typed = ` ${'é'.repeat(15)} `;
+    const typed = ` ${'e\u0301'.repeat(15)} `;
     expect(registerSchema.parse({username: VALID_USERNAME, password: typed}).password).toBe(
-      ` ${'é'.repeat(15)} `
+      ` ${'\u00e9'.repeat(15)} `
     );
   });
 });
