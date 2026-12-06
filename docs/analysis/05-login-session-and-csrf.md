@@ -14,7 +14,7 @@ Before the login and the todo endpoints are built, a minimal login with `json_lo
 | Question                               | Result                                                                                                                                                                            |
 | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1. Session start, ID renewal, logout   | Works as the ADRs assume. One side effect of our CSRF check, found and fixed (see [Logout and the CSRF strategy](#logout-and-the-csrf-strategy)).                                 |
-| 2. Throttling, 429                     | Works. The 6th failed attempt in a minute gets 429 from our failure handler. No `Retry-After` header yet.                                                                         |
+| 2. Throttling, 429                     | Works. The 6th failed attempt in a minute gets 429 from our failure handler. `Retry-After` was added in phase 2.                                                                  |
 | 3. CSRF                                | Symfony's check works, but **not with `#[IsCsrfTokenValid]` as ADR-028 said**: one request listener runs it for every state-changing API request. ADR-028 is changed accordingly. |
 | 4. `SameSite=Strict` through the proxy | Works in Chromium: the cookie is sent with every request from the app, and a request from another origin is refused.                                                              |
 
@@ -87,7 +87,7 @@ Five wrong passwords, then more, for one username from one IP:
 - An unknown username gets exactly the same 401 as a wrong password (ADR-019).
 - It also takes as long. For an unknown username, Symfony's [`UserNotFoundPasswordCheckListener`](https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Security/Http/EventListener/UserNotFoundPasswordCheckListener.php#L57-L62) hashes the presented password before rejecting it, so both cases cost one Argon2id operation (about 140 ms in the php container with Symfony's default `sodium` parameters, `t=4`, `m=64 MiB`). It runs before the password check (priority 257) and is registered for every firewall unless all security errors are exposed ([`SecurityExtension.php`, lines 647–654](https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Bundle/SecurityBundle/DependencyInjection/SecurityExtension.php#L647-L654)); `debug:event-dispatcher` lists it for our firewall. Four logins of each kind through the proxy, in seconds: wrong password 0.21, 0.17, 0.17 (after a first, warm-up 0.44), unknown username 0.18, 0.18, 0.18, 0.16.
 - **The limits count by the client's IP, and PHP sees the proxy's.** Symfony builds two limiters from the config, 5 attempts per username and IP and 25 per IP ([`LoginThrottlingFactory.php`, lines 70–82](https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Bundle/SecurityBundle/DependencyInjection/Security/Factory/LoginThrottlingFactory.php#L70-L82)), with the IP from `Request::getClientIp()`. Without trusted proxies that is the address of whatever is in front of PHP: in dev the Vite proxy for every browser, in production the reverse proxy. Then anyone could lock a username for a minute with 5 wrong passwords, and 25 failed logins a minute would lock the login for everybody. It does not matter for local dev; production needs `framework.trusted_proxies` and the client's IP forwarded (ADR-019).
-- The 429 has no `Retry-After` header. The exception knows when the limit ends, so the handler can add it.
+- The 429 had no `Retry-After` header. Added in phase 2: the exception gives whole minutes, so the handler sends at least 60 seconds (ADR-019).
 
 ### 3. CSRF
 
@@ -147,7 +147,7 @@ GET /api/me origin=undefined sec-fetch-site=same-origin cookie=no
 ## Conclusions and impact on the decisions
 
 - **ADR-019, ADR-030:** confirmed as decided. `json_login` starts the session, the ID is renewed, logout ends the session on the server, throttling applies to `json_login`, and an unknown username is answered as fast as a wrong password. The per-IP limits need trusted proxies in production.
-- **ADR-031:** a throttled login is a 429 through our failure handler. The handler should add `Retry-After`.
+- **ADR-031:** a throttled login is a 429 through our failure handler, with `Retry-After` since phase 2.
 - **ADR-018:** the cookie flags work through the proxy. The frontend must call the API through the proxy (same origin), not on nginx's port: a same-site request on another port is refused by the CSRF check.
 - **ADR-028: changed, and decided.** The layers stay (Symfony's stateless check, `SameSite=Strict`, our refusal of `Origin: null`), but the check runs in one `kernel.request` listener for every state-changing `/api/` request instead of `#[IsCsrfTokenValid]` on each controller:
   - the attribute runs too late to protect the login, and it requires a token value in the request, which the frontend would have to send for nothing;

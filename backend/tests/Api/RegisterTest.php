@@ -230,6 +230,24 @@ final class RegisterTest extends ApiTestCase
         yield 'a null field' => ['{"username":null,"password":"correct horse battery"}', 422];
     }
 
+    public function testTheEleventhRegistrationInAnHourIsTooManyRequests(): void
+    {
+        // Every attempt counts, also one the validation refuses (ADR-019).
+        for ($attempt = 1; $attempt <= 10; ++$attempt) {
+            $this->register('user'.$attempt, 'short');
+            self::assertResponseStatusCodeSame(422);
+        }
+
+        $this->register('new.user');
+
+        self::assertResponseStatusCodeSame(429);
+        self::assertResponseHeaderSame('Content-Type', 'application/problem+json');
+        $retryAfter = $this->client->getResponse()->headers->get('Retry-After');
+        self::assertIsString($retryAfter);
+        self::assertMatchesRegularExpression('/^[1-9][0-9]*$/', $retryAfter);
+        self::assertLessThanOrEqual(3600, (int) $retryAfter);
+    }
+
     private function register(string $username, string $password = self::PASSWORD): void
     {
         $this->postJson('/api/register', ['username' => $username, 'password' => $password]);

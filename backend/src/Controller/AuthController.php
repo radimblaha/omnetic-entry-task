@@ -15,6 +15,7 @@ use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
+use Symfony\Component\HttpKernel\Attribute\RateLimit;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactoryInterface;
 use Symfony\Component\Routing\Attribute\Route;
@@ -35,8 +36,13 @@ final class AuthController
     /**
      * Creates the account and logs it in. `#[MapRequestPayload]` answers an invalid body with 422
      * and the field errors (ADR-031) before this runs.
+     *
+     * `#[RateLimit]` counts the attempt per client IP (its default key: the IP, or its /64 network
+     * for IPv6, and the path) before the body is read, so an invalid attempt counts as well. Over
+     * the limit, it is a 429 with `Retry-After` (ADR-019).
      */
     #[Route('/api/register', name: 'api_register', methods: ['POST'])]
+    #[RateLimit('registration')]
     public function register(
         #[MapRequestPayload(validationFailedStatusCode: Response::HTTP_UNPROCESSABLE_ENTITY)] RegisterRequest $request,
         PasswordHasherFactoryInterface $hashers,

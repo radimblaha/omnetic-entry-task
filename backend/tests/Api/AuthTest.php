@@ -101,6 +101,8 @@ final class AuthTest extends ApiTestCase
         self::assertResponseStatusCodeSame(429);
         self::assertResponseHeaderSame('Content-Type', 'application/problem+json');
         self::assertSame(429, $this->json()['status']);
+        // At least a minute, also when the window is about to end (see LoginFailureHandler).
+        self::assertGreaterThanOrEqual(60, (int) $this->client->getResponse()->headers->get('Retry-After'));
 
         // The right password does not get through either until the minute is over.
         $this->login('anette.black');
