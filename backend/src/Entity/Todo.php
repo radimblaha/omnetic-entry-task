@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Repository\TodoRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
@@ -12,7 +13,7 @@ use Symfony\Component\Uid\Uuid;
  * A todo (ADR-023, ADR-024, ADR-032). Its key, such as ZEN00006, is built from `number` when it
  * is shown (ADR-012). The unique index includes deleted todos, so a number is never reused.
  */
-#[ORM\Entity]
+#[ORM\Entity(repositoryClass: TodoRepository::class)]
 #[ORM\Table(name: 'todos')]
 #[ORM\UniqueConstraint(name: 'todos_user_number_unique', columns: ['user_id', 'number'])]
 class Todo
@@ -59,6 +60,45 @@ class Todo
         $this->description = $description;
         $this->createdAt = $createdAt;
         $this->updatedAt = $createdAt;
+    }
+
+    public function rename(string $title, \DateTimeImmutable $now): void
+    {
+        $this->title = $title;
+        $this->updatedAt = $now;
+    }
+
+    /** `null` removes the description. */
+    public function describe(?string $description, \DateTimeImmutable $now): void
+    {
+        $this->description = $description;
+        $this->updatedAt = $now;
+    }
+
+    /** Completing a completed todo keeps the time it was first completed (ADR-031). */
+    public function complete(\DateTimeImmutable $now): void
+    {
+        if (null !== $this->completedAt) {
+            return;
+        }
+        $this->completedAt = $now;
+        $this->updatedAt = $now;
+    }
+
+    public function reopen(\DateTimeImmutable $now): void
+    {
+        if (null === $this->completedAt) {
+            return;
+        }
+        $this->completedAt = null;
+        $this->updatedAt = $now;
+    }
+
+    /** Soft delete (ADR-024): the row and its number stay, so the number is never given out again. */
+    public function delete(\DateTimeImmutable $now): void
+    {
+        $this->deletedAt = $now;
+        $this->updatedAt = $now;
     }
 
     public function getId(): ?Uuid
