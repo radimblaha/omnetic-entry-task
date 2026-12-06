@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Dto;
 
+use OpenApi\Attributes as OA;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -14,6 +15,10 @@ use Symfony\Component\Validator\Constraints as Assert;
  * which the rules let through. The title cannot be removed, so it is a `string`: `"title": null`
  * fails as the wrong type. The rules and messages are those of CreateTodoRequest.
  */
+// Nelmio describes this class for `#[MapRequestPayload]` even though the operation documents its
+// body inline, and marks the fields without a default as required; it offers no way to undo that
+// (ObjectModelDescriber::markRequiredProperties). The description keeps readers from trusting it.
+#[OA\Schema(description: 'Not used by any operation: PATCH /api/todos/{key} documents its body, in which every field is optional.')]
 final class UpdateTodoRequest
 {
     #[Assert\Sequentially([

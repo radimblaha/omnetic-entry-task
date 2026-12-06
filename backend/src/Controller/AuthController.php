@@ -136,6 +136,7 @@ final class AuthController
     #[Route('/api/me', name: 'api_me', methods: ['GET'])]
     #[OA\Get(
         summary: 'The logged-in user',
+        security: [['session' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The logged-in user.', content: new Model(type: UserResponse::class)),
             new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
