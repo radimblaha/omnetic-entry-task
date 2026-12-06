@@ -4,20 +4,23 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  notFound,
   redirect,
   type RouterHistory,
 } from '@tanstack/react-router';
-import {isUnauthorized} from './api/client';
+import {isApiError, isUnauthorized} from './api/client';
 import {meQueryOptions} from './auth/session';
 import {AppLayout} from './pages/AppLayout';
 import {EditTodoPage} from './pages/EditTodoPage';
 import {LoginPage} from './pages/LoginPage';
 import {NewTodoPage} from './pages/NewTodoPage';
-import {NotFoundPage} from './pages/NotFoundPage';
+import {NotFoundCard, NotFoundPage} from './pages/NotFoundPage';
 import {RegisterPage} from './pages/RegisterPage';
 import {LoadingPage, StartupErrorPage} from './pages/StartupErrorPage';
 import {TodoDetailPage} from './pages/TodoDetailPage';
 import {TodoListPage} from './pages/TodoListPage';
+import {TodoLoadError, TodoLoading} from './pages/TodoLoadError';
+import {todoListQueryOptions, todoQueryOptions} from './todos/queries';
 
 export interface RouterContext {
   queryClient: QueryClient;
@@ -100,9 +103,17 @@ const protectedRoute = createRoute({
   component: AppLayout,
 });
 
+// The pages with todos load them in their `loader`, so they show at once with their data. While
+// that takes long (the router's `pendingMs`), "Loading…" shows in the card; when it fails, the
+// error does too (ADR-026), inside the layout. A 401 ends the session (the query client's
+// handler); the session check of `protectedRoute` keeps its own error page, the root's.
+
 const todoListRoute = createRoute({
   getParentRoute: () => protectedRoute,
   path: '/',
+  loader: ({context}) => context.queryClient.query(todoListQueryOptions),
+  pendingComponent: TodoLoading,
+  errorComponent: TodoLoadError,
   component: TodoListPage,
 });
 
@@ -112,15 +123,38 @@ const newTodoRoute = createRoute({
   component: NewTodoPage,
 });
 
+/**
+ * Loads one todo for its detail or edit page. A 404 (another user's todo, a deleted one, a key in
+ * another form, ADR-031) shows the not-found card inside the layout.
+ */
+async function loadTodo({context, params}: {context: RouterContext; params: {key: string}}) {
+  try {
+    await context.queryClient.query(todoQueryOptions(params.key));
+  } catch (error) {
+    if (isApiError(error) && error.status === 404) {
+      throw notFound();
+    }
+    throw error;
+  }
+}
+
 const todoDetailRoute = createRoute({
   getParentRoute: () => protectedRoute,
   path: '/todos/$key',
+  loader: loadTodo,
+  pendingComponent: TodoLoading,
+  errorComponent: TodoLoadError,
+  notFoundComponent: NotFoundCard,
   component: TodoDetailPage,
 });
 
 const editTodoRoute = createRoute({
   getParentRoute: () => protectedRoute,
   path: '/todos/$key/edit',
+  loader: loadTodo,
+  pendingComponent: TodoLoading,
+  errorComponent: TodoLoadError,
+  notFoundComponent: NotFoundCard,
   component: EditTodoPage,
 });
 

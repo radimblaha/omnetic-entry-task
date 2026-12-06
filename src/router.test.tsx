@@ -1,23 +1,38 @@
 import {act, fireEvent, screen, waitFor} from '@testing-library/react';
-import {loggedInAs, loggedOut, networkFailure, problem, type MockRoutes} from './test/apiMock';
+import {
+  loggedInAs,
+  loggedOut,
+  networkFailure,
+  noTodos,
+  problem,
+  requestsTo,
+  type MockRoutes,
+} from './test/apiMock';
 import {renderApp} from './test/render';
+import {prototypeTodos, todoBackend} from './test/todos';
 
 const loggedOutMessage = "You've been logged out. Please log in again.";
 
-// The headings and the todos come from the static fixtures until the pages use the API.
+/** The prototype's todos behind the fake API; `ZEN99999` does not exist. */
+function withTodos(): MockRoutes {
+  const {routes} = todoBackend(prototypeTodos);
+  routes['GET /api/todos/ZEN99999'] = {status: 404, body: problem(404)};
+  return routes;
+}
+
 test.each([
   ['/login', 'It’s good to have you back!', 'Log in - Zentask', loggedOut],
   ['/register', 'Create your account!', 'Register - Zentask', loggedOut],
-  ['/', 'Hello anette.black!', 'Tasks - Zentask', loggedInAs()],
-  ['/new', 'New task', 'New task - Zentask', loggedInAs()],
-  ['/todos/ZEN00001', 'Meeting with the contributors', 'Task ZEN00001 - Zentask', loggedInAs()],
+  ['/', 'Hello anette.black!', 'Tasks - Zentask', withTodos()],
+  ['/new', 'New task', 'New task - Zentask', withTodos()],
+  ['/todos/ZEN00001', 'Meeting with the contributors', 'Task ZEN00001 - Zentask', withTodos()],
   [
     '/todos/ZEN00001/edit',
     'Meeting with the contributors',
     'Edit task ZEN00001 - Zentask',
-    loggedInAs(),
+    withTodos(),
   ],
-  ['/todos/ZEN99999', 'Page not found', 'Page not found - Zentask', loggedInAs()],
+  ['/todos/ZEN99999', 'Page not found', 'Page not found - Zentask', withTodos()],
   ['/no-such-page', 'Page not found', 'Page not found - Zentask', loggedOut],
 ])('%s shows "%s" titled "%s"', async (path, heading, title, api) => {
   renderApp(path, {api});
@@ -77,7 +92,7 @@ describe('with a session', () => {
     await act(() => router.navigate({to: '/new'}));
     await screen.findByRole('heading', {level: 1, name: 'New task'});
 
-    expect((global.fetch as jest.Mock).mock.calls).toHaveLength(1);
+    expect(requestsTo('GET /api/me')).toHaveLength(1);
   });
 });
 
@@ -95,7 +110,7 @@ describe('when the API cannot be reached at start', () => {
     ['a 500', {status: 500, body: problem(500)}],
     ['a network failure', networkFailure],
   ])('%s shows the start-up error page; "Try again" opens the app', async (_, failure) => {
-    const api: MockRoutes = {'GET /api/me': failure};
+    const api: MockRoutes = {'GET /api/me': failure, ...noTodos};
     renderApp('/', {api});
 
     expect(await screen.findByRole('alert')).toHaveTextContent(unreachable);

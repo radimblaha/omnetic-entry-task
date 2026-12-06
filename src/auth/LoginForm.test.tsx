@@ -8,14 +8,22 @@ import {
   type MockRoutes,
 } from '../test/apiMock';
 import {findToast, renderApp} from '../test/render';
+import {aTodo, todoBackend} from '../test/todos';
 import {LoginForm} from './LoginForm';
 import {meQueryKey} from './session';
 
 const mia = {username: 'mia.k'};
 
-/** The login page with no session, and `POST /api/login` answering with `login`. */
+/**
+ * The login page with no session, and `POST /api/login` answering with `login`. After login, the
+ * list and the todo `ZEN00001` answer as the API would.
+ */
 async function renderLogin(login: MockRoute, path = '/login') {
-  const api: MockRoutes = {...loggedOut, 'POST /api/login': login};
+  const api: MockRoutes = {
+    ...todoBackend([aTodo()]).routes,
+    ...loggedOut,
+    'POST /api/login': login,
+  };
   const router = renderApp(path, {api});
   await screen.findByRole('heading', {level: 1, name: 'It’s good to have you back!'});
   return router;

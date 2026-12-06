@@ -4,6 +4,7 @@ import {createQueryClient} from './api/queryClient';
 import {endSession} from './auth/session';
 import {ToastProvider} from './components/Toast';
 import {createAppRouter, type AppRouter} from './router';
+import {RefetchErrorToasts} from './todos/RefetchErrorToasts';
 
 /**
  * The query client and the router, wired together: a 401 while a user is logged in ends the
@@ -20,11 +21,12 @@ export function createApp(history?: RouterHistory) {
   return {queryClient, router};
 }
 
-/** The providers around the app: data, error toasts, then the pages. */
+/** The providers around the app: data, error toasts (also for failed refetches), then the pages. */
 export function AppProviders({queryClient, router}: {queryClient: QueryClient; router: AppRouter}) {
   return (
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
+        <RefetchErrorToasts />
         <RouterProvider router={router} />
       </ToastProvider>
     </QueryClientProvider>

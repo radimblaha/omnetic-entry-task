@@ -40,6 +40,8 @@
   "todo.delete": "Delete",
   "todo.back": "Back",
   "todo.noDescription": "No description.",
+  "todo.notFound": "This task no longer exists.",
+  "todo.keyLimit": "No more tasks can be created: all task numbers are used.",
   "deleteTodo.title": "Delete the task?",
   "deleteTodo.description": "“{{title}}” will be deleted. This cannot be undone.",
   "deleteTodo.confirm": "Delete",
@@ -53,6 +55,10 @@
   "editTodo.title": "Edit task {{key}}",
   "editTodo.cancel": "Discard changes",
   "editTodo.submit": "Save changes",
+  "unsavedChanges.title": "Discard your changes?",
+  "unsavedChanges.description": "What you changed will be lost.",
+  "unsavedChanges.confirm": "Discard",
+  "unsavedChanges.cancel": "Keep editing",
   "notFound.title": "Page not found",
   "notFound.text": "There is nothing here. The page may have moved, or the task was deleted.",
   "notFound.back": "Back to your tasks",
@@ -68,5 +74,8 @@
   "validation.usernameLength": "Use 3 to 32 characters.",
   "validation.usernameCharacters": "Use only lowercase letters a–z, digits and . _ -, starting and ending with a letter or digit.",
   "validation.passwordTooShort": "Use at least 15 characters.",
-  "validation.passwordTooLong": "Use at most 128 characters."
+  "validation.passwordTooLong": "Use at most 128 characters.",
+  "validation.singleLine": "Use a single line.",
+  "validation.titleTooLong": "Use at most 255 characters.",
+  "validation.descriptionTooLong": "Use at most 5,000 characters."
 }
