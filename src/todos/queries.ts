@@ -133,10 +133,10 @@ export function useDeleteTodo({onError}: MutationOptions = {}) {
  * `staleTime` would show it. The navigation passes the unsaved-changes blocker of the edit page:
  * there is nothing left to save.
  */
-export function useLeaveTodo(key: string) {
+export function useLeaveTodo() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  return async () => {
+  return async (key: string) => {
     await navigate({to: '/', ignoreBlocker: true});
     queryClient.removeQueries({queryKey: todoQueryKey(key), exact: true});
   };

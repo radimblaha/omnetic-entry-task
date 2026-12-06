@@ -151,6 +151,10 @@ const todoDetailRoute = createRoute({
 const editTodoRoute = createRoute({
   getParentRoute: () => protectedRoute,
   path: '/todos/$key/edit',
+  loader: loadTodo,
+  pendingComponent: TodoLoading,
+  errorComponent: TodoLoadError,
+  notFoundComponent: NotFoundCard,
   component: EditTodoPage,
 });
 

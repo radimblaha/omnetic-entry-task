@@ -34,11 +34,11 @@ export function TodoDetailPage() {
   const [deleting, setDeleting] = useState(false);
 
   const showTodoError = useTodoErrorToast();
-  const leave = useLeaveTodo(key);
+  const leave = useLeaveTodo();
   const onError = (error: unknown) => {
     showTodoError(error);
     if (isApiError(error) && error.status === 404) {
-      void leave();
+      void leave(key);
     }
   };
   const update = useUpdateTodo({onError});
@@ -89,7 +89,7 @@ export function TodoDetailPage() {
         todo={deleting ? todo : null}
         onConfirm={() => {
           setDeleting(false);
-          remove.mutate(todo.key, {onSuccess: () => void leave()});
+          remove.mutate(todo.key, {onSuccess: () => void leave(todo.key)});
         }}
         onCancel={() => setDeleting(false)}
       />
