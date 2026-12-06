@@ -215,3 +215,15 @@ test('a todo deleted elsewhere: the toast says so and the list opens', async () 
   expect(await screen.findByText('A fresh start!')).toBeInTheDocument();
   expect(requestsTo('GET /api/todos/ZEN00002')).toHaveLength(1);
 });
+
+test('a todo deleted elsewhere, found by a refetch in the background, gets the toast', async () => {
+  const {router, routes} = await renderDetail();
+  routes['GET /api/todos/ZEN00002'] = {status: 404, body: problem(404)};
+
+  await act(() =>
+    router.options.context.queryClient.invalidateQueries({queryKey: todoQueryKey('ZEN00002')})
+  );
+
+  // Why: the page keeps showing the todo it has; the toast is the only sign it is gone.
+  expect(await findToast()).toHaveTextContent('This task no longer exists.');
+});

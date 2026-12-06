@@ -6,7 +6,8 @@ import {useNavigate} from '@tanstack/react-router';
 import {useTranslation} from 'react-i18next';
 import {api, isApiError, isUnauthorized} from '../api/client';
 import {errorToastKey} from '../api/errorToast';
-import type {CreateTodoRequest, Todo, UpdateTodoRequest} from '../api/types';
+import type {CreateTodoRequest, Todo, UpdateTodoRequest, User} from '../api/types';
+import {meQueryKey} from '../auth/session';
 import {useToast} from '../components/Toast';
 
 // `['todos', 'list']` is not a prefix of a detail's key, so invalidating the list does not
@@ -74,6 +75,26 @@ function refreshListIfGone(queryClient: QueryClient, error: unknown) {
 }
 
 /**
+ * The user a change was started for, so its answer can be dropped when the session has changed
+ * meanwhile: after a logout and another user's login on the same page, the previous user's todo
+ * would otherwise go into the next user's cache under a key they have too, and a failure would
+ * be reported to them. `endSession` and `startSession` clear the cache, but a change still
+ * running answers afterwards.
+ */
+type Started = {username: string | undefined};
+
+const currentUsername = (queryClient: QueryClient) =>
+  queryClient.getQueryData<User>(meQueryKey)?.username;
+
+function started(queryClient: QueryClient): Started {
+  return {username: currentUsername(queryClient)};
+}
+
+function sameSession(queryClient: QueryClient, start: Started | undefined) {
+  return start?.username !== undefined && start.username === currentUsername(queryClient);
+}
+
+/**
  * What a page reports when a change fails: a toast, a field error. Given to the hook rather than
  * to `mutate`, as `mutate`'s own callbacks run only for the latest call, so a failure of an
  * earlier toggle would go unreported, and only while the page is shown. Navigation is the
@@ -87,11 +108,16 @@ export function useCreateTodo({onError}: MutationOptions = {}) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (todo: CreateTodoRequest) => api.createTodo(todo),
-    onSuccess: (todo) => {
+    onMutate: () => started(queryClient),
+    onSuccess: (todo, _, start) => {
+      if (!sameSession(queryClient, start)) return;
       cacheTodo(queryClient, todo, {created: true});
       refreshList(queryClient);
     },
-    onError,
+    onError: (error, _, start) => {
+      if (!sameSession(queryClient, start)) return;
+      onError?.(error);
+    },
   });
 }
 
@@ -106,11 +132,14 @@ export function useUpdateTodo({onError}: MutationOptions = {}) {
     mutationKey: updateTodoMutationKey,
     mutationFn: ({key, changes}: {key: string; changes: UpdateTodoRequest}) =>
       api.updateTodo(key, changes),
-    onSuccess: (todo) => {
+    onMutate: () => started(queryClient),
+    onSuccess: (todo, _, start) => {
+      if (!sameSession(queryClient, start)) return;
       cacheTodo(queryClient, todo, {created: false});
       refreshList(queryClient);
     },
-    onError: (error) => {
+    onError: (error, _, start) => {
+      if (!sameSession(queryClient, start)) return;
       refreshListIfGone(queryClient, error);
       onError?.(error);
     },
@@ -123,7 +152,9 @@ export function useDeleteTodo({onError}: MutationOptions = {}) {
   return useMutation({
     mutationKey: deleteTodoMutationKey,
     mutationFn: (key: string) => api.deleteTodo(key),
-    onSuccess: (_, key) => {
+    onMutate: () => started(queryClient),
+    onSuccess: (_, key, start) => {
+      if (!sameSession(queryClient, start)) return;
       queryClient.setQueryData<Todo[]>(todoListQueryKey, (list) =>
         list?.filter((item) => item.key !== key)
       );
@@ -132,7 +163,8 @@ export function useDeleteTodo({onError}: MutationOptions = {}) {
       queryClient.removeQueries({queryKey: todoQueryKey(key), exact: true, type: 'inactive'});
       refreshList(queryClient);
     },
-    onError: (error) => {
+    onError: (error, _, start) => {
+      if (!sameSession(queryClient, start)) return;
       refreshListIfGone(queryClient, error);
       onError?.(error);
     },

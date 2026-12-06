@@ -72,9 +72,10 @@ export function TodoForm({todo}: {todo?: Todo}) {
   const create = useCreateTodo({onError});
   const update = useUpdateTodo({onError});
 
-  // While the form is being saved, leaving it for another page of the app waits: the answer is
-  // shown here (a field error) or opens the list, and "What you changed will be lost" would not
-  // be true. Logging out and the end of the session still leave (`ignoreBlocker`).
+  // While the form is being saved, an attempt to leave it for another page of the app does
+  // nothing, without the dialog: the answer is shown here (a field error) or opens the list, and
+  // "What you changed will be lost" would not be true. Logging out and the end of the session
+  // still leave (`ignoreBlocker`).
   useBlocker({shouldBlockFn: () => isSubmitting, enableBeforeUnload: false});
   // Otherwise asks before leaving a changed form. `isDirty` and `isSubmitting` are read here,
   // during render, so React Hook Form keeps them current (its `formState` is a proxy that tracks

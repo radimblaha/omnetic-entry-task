@@ -4,7 +4,15 @@ import {QueryClientProvider, QueryObserver, type QueryClient} from '@tanstack/re
 import {ApiError, NetworkError} from '../api/client';
 import {createQueryClient} from '../api/queryClient';
 import type {Todo} from '../api/types';
-import {mockApi, problem, requestsTo, type MockRoutes} from '../test/apiMock';
+import {meQueryKey} from '../auth/session';
+import {
+  mockApi,
+  problem,
+  requestsTo,
+  testUser,
+  type MockResponse,
+  type MockRoutes,
+} from '../test/apiMock';
 import {aTodo, completed} from '../test/todos';
 import {
   todoErrorToastKey,
@@ -27,6 +35,7 @@ const second = aTodo({key: 'ZEN00002', title: 'Call the printer'});
 function setUp(api: MockRoutes) {
   mockApi(api);
   const queryClient = createQueryClient();
+  queryClient.setQueryData(meQueryKey, testUser);
   queryClient.setQueryData(todoListQueryKey, [first, second]);
   queryClient.setQueryData(todoQueryKey(first.key), first);
   const wrapper = ({children}: {children: ReactNode}) => (
@@ -166,3 +175,88 @@ test.each([
 ])('the toast for %s says %s', (error, key) => {
   expect(todoErrorToastKey(error)).toBe(key);
 });
+
+describe('a change that answers after the session has changed', () => {
+  // Another user, logged in on the same page after a logout, has todos with the same keys.
+  const eddies = aTodo({title: 'Eddie’s own'});
+
+  test.each<[string, string, MockResponse, (wrapper: Wrapper) => () => Promise<unknown>]>([
+    [
+      'a create',
+      'POST /api/todos',
+      {status: 201, body: aTodo({key: 'ZEN00003'})},
+      (wrapper) => {
+        const {result} = renderHook(() => useCreateTodo(), {wrapper});
+        return () => result.current.mutateAsync({title: 'Buy paper', description: null});
+      },
+    ],
+    [
+      'a change',
+      'PATCH /api/todos/ZEN00001',
+      {status: 200, body: completed(first)},
+      (wrapper) => {
+        const {result} = renderHook(() => useUpdateTodo(), {wrapper});
+        return () => result.current.mutateAsync({key: first.key, changes: {completed: true}});
+      },
+    ],
+    [
+      'a delete',
+      'DELETE /api/todos/ZEN00001',
+      {status: 204},
+      (wrapper) => {
+        const {result} = renderHook(() => useDeleteTodo(), {wrapper});
+        return () => result.current.mutateAsync(first.key);
+      },
+    ],
+  ])('%s leaves the next user’s cache alone', async (_, route, response, render) => {
+    const answer = deferred();
+    const {queryClient, wrapper} = setUp({[route]: () => answer.promise.then(() => response)});
+    const start = render(wrapper);
+
+    const done = act(start);
+    // Logout, then another user logs in, as `endSession` and `startSession` do.
+    queryClient.clear();
+    queryClient.setQueryData(meQueryKey, {username: 'eddie.brown'});
+    queryClient.setQueryData(todoListQueryKey, [eddies]);
+    answer.resolve(undefined);
+    await done;
+
+    // Why: the answer is the previous user's todo; cached under the same key, the next user
+    // would see it as theirs.
+    expect(listOf(queryClient)).toEqual([eddies]);
+    expect(queryClient.getQueryData(todoQueryKey(first.key))).toBeUndefined();
+    expect(queryClient.getQueryData(todoQueryKey('ZEN00003'))).toBeUndefined();
+  });
+
+  test('a failure reports nothing to the next user', async () => {
+    const answer = deferred();
+    const {queryClient, wrapper} = setUp({
+      'PATCH /api/todos/ZEN00001': () =>
+        answer.promise.then(() => ({status: 404, body: problem(404)})),
+    });
+    const onError = jest.fn();
+    const {result} = renderHook(() => useUpdateTodo({onError}), {wrapper});
+
+    const done = act(() =>
+      result.current.mutateAsync({key: first.key, changes: {completed: true}}).catch(() => {})
+    );
+    queryClient.clear();
+    queryClient.setQueryData(meQueryKey, {username: 'eddie.brown'});
+    answer.resolve(undefined);
+    await done;
+
+    // Why: "This task no longer exists." would be about a todo the next user never had.
+    expect(onError).not.toHaveBeenCalled();
+  });
+});
+
+type Wrapper = ReturnType<typeof setUp>['wrapper'];
+
+/** A promise the test resolves when it wants the API to answer. */
+function deferred() {
+  let resolve!: (value: undefined) => void;
+  const promise = new Promise<undefined>((done) => {
+    resolve = done;
+  });
+  return {promise, resolve};
+}

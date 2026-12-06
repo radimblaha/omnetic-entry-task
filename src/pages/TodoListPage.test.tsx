@@ -386,3 +386,18 @@ describe('deleting', () => {
     expect(screen.getByRole('link', {name: 'Write the outline'})).toBeInTheDocument();
   });
 });
+
+test('a failed refetch in the background shows a toast and keeps the list', async () => {
+  const {router, routes} = await renderList([aTodo()]);
+  routes['GET /api/todos'] = {status: 500, body: problem(500)};
+
+  // As when the window gets the focus again, or after a change.
+  await act(() =>
+    router.options.context.queryClient.invalidateQueries({queryKey: ['todos', 'list']})
+  );
+
+  // Why: the page keeps the data it has, so the load error page never shows; without the toast,
+  // the user would see an out-of-date list with no word that it is (ADR-026).
+  expect(await findToast()).toHaveTextContent('Something went wrong. Please try again.');
+  expect(screen.getByRole('link', {name: 'Write the outline'})).toBeInTheDocument();
+});
