@@ -1,0 +1,153 @@
+// The todos as server state (ADR-005): queries for the pages and their loaders, and mutations that
+// keep the cache in step with the API. Changes are not optimistic: the cache changes when the API
+// has answered.
+import {queryOptions, useMutation, useQueryClient, type QueryClient} from '@tanstack/react-query';
+import {useTranslation} from 'react-i18next';
+import {api, isApiError, isUnauthorized} from '../api/client';
+import {errorToastKey} from '../api/errorToast';
+import type {CreateTodoRequest, Todo, UpdateTodoRequest} from '../api/types';
+import {useToast} from '../components/Toast';
+
+// `['todos', 'list']` is not a prefix of a detail's key, so invalidating the list does not
+// refetch a detail, such as the one of a todo just deleted.
+export const todoListQueryKey = ['todos', 'list'] as const;
+export const todoQueryKey = (key: string) => ['todos', 'detail', key] as const;
+
+// The route loaders fetch the data before a page shows, and the page then reads it with a query.
+// Without a `staleTime`, the page's query would find the loader's answer stale at once and fetch
+// it a second time. The mutations update the cache themselves, so 10 s is short enough.
+const STALE_TIME = 10_000;
+
+/** All of the user's todos, `GET /api/todos`. */
+export const todoListQueryOptions = queryOptions({
+  queryKey: todoListQueryKey,
+  queryFn: api.listTodos,
+  staleTime: STALE_TIME,
+});
+
+/** One todo, `GET /api/todos/{key}`. */
+export function todoQueryOptions(key: string) {
+  return queryOptions({
+    queryKey: todoQueryKey(key),
+    queryFn: () => api.getTodo(key),
+    staleTime: STALE_TIME,
+  });
+}
+
+/** Puts a todo the API returned into the cache: its detail, and its row in the list. */
+function cacheTodo(queryClient: QueryClient, todo: Todo) {
+  queryClient.setQueryData(todoQueryKey(todo.key), todo);
+  queryClient.setQueryData<Todo[]>(todoListQueryKey, (list) => {
+    if (!list) return list;
+    return list.some((item) => item.key === todo.key)
+      ? list.map((item) => (item.key === todo.key ? todo : item))
+      : [...list, todo];
+  });
+}
+
+/**
+ * Marks the list as out of date after any change, so it is fetched again: refetched at once
+ * while it is shown, otherwise when a page needs it next. Not awaited, so the change does not
+ * wait for the list.
+ */
+function refreshList(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({queryKey: todoListQueryKey});
+}
+
+/**
+ * A 404 from a change means the todo is gone, deleted in another tab or by another session
+ * (ADR-024): the list is fetched again, and it goes from there.
+ */
+function refreshListIfGone(queryClient: QueryClient, error: unknown) {
+  if (isApiError(error) && error.status === 404) {
+    refreshList(queryClient);
+  }
+}
+
+/** `POST /api/todos`. */
+export function useCreateTodo() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (todo: CreateTodoRequest) => api.createTodo(todo),
+    onSuccess: (todo) => {
+      cacheTodo(queryClient, todo);
+      refreshList(queryClient);
+    },
+  });
+}
+
+export const updateTodoMutationKey = ['todos', 'update'] as const;
+
+/** `PATCH /api/todos/{key}`: only the fields in `changes` change (ADR-031). */
+export function useUpdateTodo() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    // A key of its own, so that the list can tell which of its todos is being changed.
+    mutationKey: updateTodoMutationKey,
+    mutationFn: ({key, changes}: {key: string; changes: UpdateTodoRequest}) =>
+      api.updateTodo(key, changes),
+    onSuccess: (todo) => {
+      cacheTodo(queryClient, todo);
+      refreshList(queryClient);
+    },
+    onError: (error) => refreshListIfGone(queryClient, error),
+  });
+}
+
+/** `DELETE /api/todos/{key}`, with the key as the variable. */
+export function useDeleteTodo() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (key: string) => api.deleteTodo(key),
+    onSuccess: (_, key) => {
+      queryClient.setQueryData<Todo[]>(todoListQueryKey, (list) =>
+        list?.filter((item) => item.key !== key)
+      );
+      // A page that still shows the todo removes it once it has left (see `forgetTodo`): removed
+      // under it, the page's query would fetch it again and get a 404.
+      queryClient.removeQueries({queryKey: todoQueryKey(key), exact: true, type: 'inactive'});
+      refreshList(queryClient);
+    },
+    onError: (error) => refreshListIfGone(queryClient, error),
+  });
+}
+
+/**
+ * Forgets a todo that is gone, after the page that showed it has left: otherwise going back to
+ * it within the `staleTime` would show it from the cache.
+ */
+export function forgetTodo(queryClient: QueryClient, key: string) {
+  queryClient.removeQueries({queryKey: todoQueryKey(key), exact: true});
+}
+
+/**
+ * The i18n key of the toast for a failed todo request (ADR-026): the todo is gone (404), no more
+ * keys are left (409, ADR-013), else the network or the generic message. A 422 lands here only
+ * when the form has no field for its errors, so it is the generic message too. The API's own
+ * `detail` is never shown: the copy is the frontend's.
+ */
+export function todoErrorToastKey(
+  error: unknown
+): 'todo.notFound' | 'todo.keyLimit' | 'error.network' | 'error.generic' {
+  if (isApiError(error) && error.status === 404) {
+    return 'todo.notFound';
+  }
+  if (isApiError(error) && error.status === 409) {
+    return 'todo.keyLimit';
+  }
+  return errorToastKey(error);
+}
+
+/**
+ * Shows the toast for a failed todo request. Not for a 401: the session is over, and the app
+ * opens the login page with its own message (ADR-018).
+ */
+export function useTodoErrorToast() {
+  const {t} = useTranslation();
+  const {showError} = useToast();
+  return (error: unknown) => {
+    if (!isUnauthorized(error)) {
+      showError(t(todoErrorToastKey(error)));
+    }
+  };
+}

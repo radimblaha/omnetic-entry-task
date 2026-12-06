@@ -81,3 +81,12 @@ test('the login page replaces the page that lost its session, so Back does not r
   await waitFor(() => expect(router.state.location.href).toBe('/login?redirect=%2F'));
   expect(screen.queryByText(/logged out/)).not.toBeInTheDocument();
 });
+
+test('ending the session passes any unsaved-changes blocker, so it cannot keep the user on a page', async () => {
+  const {router, queryClient} = await renderLoggedIn();
+  const navigate = jest.spyOn(router, 'navigate');
+
+  await act(() => endSession(queryClient, router, {loggedOut: true}));
+
+  expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ignoreBlocker: true}));
+});
