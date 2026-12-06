@@ -159,7 +159,15 @@ SELECT last_number FROM counters;                                               
 
 - One machine, one user, 20 parallel connections. It shows correctness, not speed; it is not a benchmark.
 - The counts in the failing strategies differ from run to run, because they depend on timing.
-- The test uses plain PDO. The application will use Doctrine, which runs the same SQL inside `EntityManager::wrapInTransaction()`.
+- The test uses plain PDO. The application uses Doctrine, which runs the same SQL inside `EntityManager::wrapInTransaction()`; see [Through the endpoint](#through-the-endpoint-phase-3).
+
+## Through the endpoint (phase 3)
+
+The application runs the chosen strategy in `TodoCreator`: `UPDATE … RETURNING` inside `EntityManager::wrapInTransaction()`, which also inserts the todo. `TodoConcurrencyTest` checks it through `POST /api/todos`: 8 worker processes, each with its own database connection and its own session of the same user, create 25 todos each, all starting at once.
+
+- **Result:** the numbers are exactly 1 to 200 and the counter is 200; every request got a 201. Three runs in a row gave the same result.
+- **The test catches the race:** with the counter changed by hand to a `SELECT` followed by an `UPDATE` (not committed), the first run failed: a worker got a 500 from the unique index on `(user_id, number)`, "duplicate key value violates unique constraint".
+- **Limits:** the workers send their requests through Symfony's test client, not over HTTP, so nginx and PHP-FPM are not part of it. The database, the transaction and the code are the same as in the app.
 
 ## How to reproduce
 
