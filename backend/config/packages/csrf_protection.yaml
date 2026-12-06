@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=../schema.json
+# Stateless CSRF protection (ADR-028): the token IDs below are checked with the request's
+# Sec-Fetch-Site, Origin and Referer headers, without a session. App\EventListener\SameOriginListener
+# uses "api" for every state-changing API request.
+framework:
+    csrf_protection:
+        stateless_token_ids:
+            - api
