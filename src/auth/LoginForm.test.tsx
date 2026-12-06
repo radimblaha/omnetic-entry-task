@@ -142,6 +142,8 @@ test.each([
   ['/todos/ZEN00001', '/todos/ZEN00001'],
   ['/todos/ZEN00001?x=1', '/todos/ZEN00001?x=1'],
   ['//evil.example', '/'],
+  ['https://evil.example', '/'],
+  ['/.//evil.example', '/'],
   ['/\t/evil.example', '/'],
 ])('after login with redirect=%j it opens %s', async (target, expected) => {
   const router = await renderLogin(
