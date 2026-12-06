@@ -52,12 +52,15 @@ final class TodoItemTest extends ApiTestCase
     {
         $this->client->request('GET', '/api/todos/ZEN99998');
         $neverGivenOut = $this->client->getResponse()->getContent();
+        $before = $this->allTodos();
 
         $this->request($method, '/api/todos/'.$key);
 
         self::assertResponseStatusCodeSame(404);
         self::assertResponseHeaderSame('Content-Type', 'application/problem+json');
         self::assertSame($neverGivenOut, $this->client->getResponse()->getContent());
+        // Nothing changed, also not another user's todo or the deleted one.
+        self::assertSame($before, $this->allTodos());
     }
 
     /**
@@ -194,6 +197,8 @@ final class TodoItemTest extends ApiTestCase
         yield 'title of 256 characters' => [['title' => str_repeat('a', 256)], '#/title', 'Use at most 255 characters.'];
         yield 'description of 5,001 characters' => [['description' => str_repeat('a', 5001)], '#/description', 'Use at most 5,000 characters.'];
         yield 'completed not a boolean' => ['{"completed": "yes"}', '#/completed', 'This value should be of type bool.'];
+        yield 'title with a NUL' => [['title' => "a\0b"], '#/title', 'Remove the NUL character (U+0000).'];
+        yield 'description with a NUL' => [['description' => "x\0y"], '#/description', 'Remove the NUL character (U+0000).'];
     }
 
     public function testInvalidJsonIsABadRequest(): void
@@ -224,6 +229,14 @@ final class TodoItemTest extends ApiTestCase
             'DELETE' => $this->deleteFromTheApp($path),
             default => $this->client->request($method, $path),
         };
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function allTodos(): array
+    {
+        return $this->connection()->fetchAllAssociative('SELECT number, title, description, completed_at, deleted_at, updated_at FROM todos ORDER BY number');
     }
 
     private function updatedAt(): mixed

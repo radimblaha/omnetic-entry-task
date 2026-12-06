@@ -291,6 +291,7 @@ None at the moment. A new open question gets a row here with the columns Area, T
   - **Description:** optional, trimmed, at most 5,000 characters, line breaks allowed.
 - **Why:** The prototype marks the title as mandatory and the description as optional. 255 characters is the usual limit for a one-line summary; 5,000 is generous for a todo and keeps requests small. Both numbers are our choice.
 - **Consequences:** The backend validates the rules, and the frontend checks the same limits before submitting.
+- **Added in phase 3:** the backend also refuses a NUL character (U+0000) in either field, with "Remove the NUL character (U+0000).". PostgreSQL stored the text only up to the NUL, so the answer and the stored todo differed (found in review, tested in `TodoCreateTest` and `TodoItemTest`). The app's fields do not produce one, so the frontend has no rule for it.
 
 ## ADR-024: Delete with confirmation and soft delete, no undo
 

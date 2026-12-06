@@ -9,7 +9,7 @@ nelmio_api_doc:
 
                 Login and registration start a session: a cookie the browser sends with every later request. Operations that need it list the `session` security scheme.
 
-                Every POST, PATCH and DELETE must carry an `Origin` header with the app's own origin, as browsers send it; without one, or with another origin, the answer is 403 (the CSRF check).
+                Every POST, PATCH and DELETE must come from the app's own origin, as browsers say in the `Origin` header (or, without one, in `Referer`); with neither, or with another origin, the answer is 403 (the CSRF check).
             version: 1.0.0
         components:
             securitySchemes:
@@ -47,7 +47,7 @@ nelmio_api_doc:
                     content:
                         application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } }
                 Forbidden:
-                    description: The Origin header is missing or is not the app's own origin (CSRF check).
+                    description: The request does not come from the app's own origin, or has neither an Origin nor a Referer header (CSRF check).
                     content:
                         application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } }
                 NotFound:

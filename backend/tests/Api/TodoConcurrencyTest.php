@@ -50,15 +50,23 @@ final class TodoConcurrencyTest extends ApiTestCase
             $processes[] = $process;
         }
 
-        // Every worker has booted its kernel and waits for this file before it sends a request.
-        touch($barrier);
         try {
+            // Booting takes longer than the requests, so the workers start only once all of them
+            // have booted and wait for the barrier file.
+            foreach ($processes as $process) {
+                $ready = $process->waitUntil(static fn (string $type, string $output): bool => str_contains($output, 'ready'));
+                self::assertTrue($ready, $process->getErrorOutput());
+            }
+            touch($barrier);
+
             foreach ($processes as $process) {
                 $process->wait();
                 self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
             }
         } finally {
-            unlink($barrier);
+            if (file_exists($barrier)) {
+                unlink($barrier);
+            }
         }
 
         $total = self::WORKERS * self::TODOS_EACH;

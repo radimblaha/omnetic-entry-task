@@ -163,11 +163,11 @@ SELECT last_number FROM counters;                                               
 
 ## Through the endpoint (phase 3)
 
-The application runs the chosen strategy in `TodoCreator`: `UPDATE … RETURNING` inside `EntityManager::wrapInTransaction()`, which also inserts the todo. `TodoConcurrencyTest` checks it through `POST /api/todos`: 8 worker processes, each with its own database connection and its own session of the same user, create 25 todos each, all starting at once.
+The application runs the chosen strategy in `TodoCreator`: `UPDATE … RETURNING` inside `EntityManager::wrapInTransaction()`, which also inserts the todo. `TodoConcurrencyTest` checks it through `POST /api/todos`: 8 worker processes, each with its own database connection and its own session of the same user, create 25 todos each. Each worker boots its kernel, reports that it is ready and waits; the test lets them all start once every worker is ready, so the requests overlap.
 
 - **Result:** the numbers are exactly 1 to 200 and the counter is 200; every request got a 201. Three runs in a row gave the same result.
-- **The test catches the race:** with the counter changed by hand to a `SELECT` followed by an `UPDATE` (not committed), the first run failed: a worker got a 500 from the unique index on `(user_id, number)`, "duplicate key value violates unique constraint".
-- **Limits:** the workers send their requests through Symfony's test client, not over HTTP, so nginx and PHP-FPM are not part of it. The database, the transaction and the code are the same as in the app.
+- **The test catches the race:** with the counter changed by hand to a `SELECT` followed by an `UPDATE` (not committed), 3 of 3 runs failed: a worker got a 500 from the unique index on `(user_id, number)`, "duplicate key value violates unique constraint".
+- **Limits:** the workers send their requests through Symfony's test client, not over HTTP, so nginx and PHP-FPM are not part of it, and the test environment keeps sessions in files instead of PostgreSQL. The database, the transaction and the code that creates the todo are the same as in the app.
 
 ## How to reproduce
 

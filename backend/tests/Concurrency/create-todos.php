@@ -7,6 +7,7 @@ declare(strict_types=1);
  * with its own database connection, as a session the test has logged in.
  *
  * Usage: php tests/Concurrency/create-todos.php <sessionId> <count> <barrierFile>
+ * Prints "ready" once the kernel is booted, then waits until the barrier file exists.
  * Exits 0 when every todo was created, 1 on any other answer (written to stderr), 2 on misuse.
  */
 
@@ -47,7 +48,8 @@ $client = $container->get('test.client');
 assert($client instanceof KernelBrowser);
 $client->getCookieJar()->set(new Cookie('MOCKSESSID', $sessionId));
 
-// Start together with the other workers, so the requests overlap.
+// Booted: tell the test, then start together with the other workers, so the requests overlap.
+echo "ready\n";
 $deadline = microtime(true) + 30;
 while (!file_exists($barrierFile)) {
     if (microtime(true) > $deadline) {

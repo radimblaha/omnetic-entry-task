@@ -89,6 +89,9 @@ final class TodoCreateTest extends ApiTestCase
         yield 'title of 256 characters' => [['title' => str_repeat('a', 256)], '#/title', 'Use at most 255 characters.'];
         yield 'title not a string' => ['{"title": 1}', '#/title', 'This value should be of type string.'];
         yield 'description of 5,001 characters' => [['title' => 'A task', 'description' => str_repeat('a', 5001)], '#/description', 'Use at most 5,000 characters.'];
+        // PostgreSQL would store the text only up to the NUL, so the answer would not match it.
+        yield 'title with a NUL' => [['title' => "a\0b"], '#/title', 'Remove the NUL character (U+0000).'];
+        yield 'description with a NUL' => [['title' => 'A task', 'description' => "x\0y"], '#/description', 'Remove the NUL character (U+0000).'];
     }
 
     /**
@@ -155,6 +158,17 @@ final class TodoCreateTest extends ApiTestCase
         self::assertResponseHeaderSame('Content-Type', 'application/problem+json');
         self::assertSame('No more tasks can be created: all task numbers up to ZEN99999 are used.', $this->json()['detail']);
         self::assertSame(99999, $this->connection()->fetchOne('SELECT last_number FROM todo_counters'));
+        self::assertSame(0, $this->todoRows());
+    }
+
+    /** A user without a counter is a bug (registration creates one), not the key limit. */
+    public function testAUserWithoutACounterIsAnErrorNotAConflict(): void
+    {
+        $this->connection()->executeStatement('DELETE FROM todo_counters');
+
+        $this->postJson('/api/todos', ['title' => 'A task']);
+
+        self::assertResponseStatusCodeSame(500);
         self::assertSame(0, $this->todoRows());
     }
 
