@@ -11,9 +11,12 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
+use Symfony\Component\Validator\Exception\ValidationFailedException;
 
 /**
- * Turns every error into a Problem Details response (RFC 9457, ADR-031).
+ * Turns every error into a Problem Details response (RFC 9457, ADR-031). Validation errors, as
+ * `#[MapRequestPayload]` reports them, become the `errors` extension: one `{detail, pointer}` per
+ * violation, with a JSON Pointer to the field, as in the RFC's own example.
  *
  * Runs after Symfony's ErrorListener has logged the exception (priority 0)
  * and before it would render its own error page (priority -128).
@@ -46,8 +49,12 @@ final class ProblemDetailsListener
             'status' => $status,
         ];
 
-        // The exception message can reveal internals, so only in debug mode.
-        if ($this->debug && '' !== $exception->getMessage()) {
+        $previous = $exception->getPrevious();
+        if ($previous instanceof ValidationFailedException) {
+            $problem['errors'] = $this->fieldErrors($previous);
+        } elseif ($this->debug && '' !== $exception->getMessage()) {
+            // The exception message can reveal internals, so only in debug mode. Field errors
+            // need none: the message only lists the violations again.
             $problem['detail'] = $exception->getMessage();
         }
 
@@ -59,5 +66,23 @@ final class ProblemDetailsListener
         $response->setEncodingOptions($response->getEncodingOptions() | \JSON_INVALID_UTF8_SUBSTITUTE);
         $response->setData($problem);
         $event->setResponse($response);
+    }
+
+    /**
+     * @return list<array{detail: string, pointer: string}>
+     */
+    private function fieldErrors(ValidationFailedException $exception): array
+    {
+        $errors = [];
+        foreach ($exception->getViolations() as $violation) {
+            $path = $violation->getPropertyPath();
+            $errors[] = [
+                'detail' => (string) $violation->getMessage(),
+                // `profile.color` → `#/profile/color`; an empty path is the whole body.
+                'pointer' => '' === $path ? '#' : '#/'.str_replace('.', '/', $path),
+            ];
+        }
+
+        return $errors;
     }
 }
