@@ -37,6 +37,11 @@ export function startSession(queryClient: QueryClient, user: User) {
  * Ends the session in the app after logout or a 401: opens the login page, with "You've been
  * logged out" when `loggedOut` is set, and forgets every cached answer.
  *
+ * The login page replaces the page in the history, so Back does not show the message again for
+ * a page the user has just left. After a 401, the user did not choose to leave, so the login page
+ * leads back to that page (ADR-016). After a logout it opens the list, as the next login may well
+ * be someone else's.
+ *
  * The order matters. The user is removed first, at once: the global 401 handler acts only while
  * a user is cached, so further 401s do nothing, and the login page's "already logged in" check
  * would otherwise send the user straight back. The pages read the user from the route context,
@@ -49,6 +54,11 @@ export async function endSession(
   {loggedOut}: {loggedOut: boolean}
 ): Promise<void> {
   queryClient.removeQueries({queryKey: meQueryKey, exact: true});
-  await router.navigate({to: '/login', search: loggedOut ? {loggedOut: true} : {}});
+  const {href} = router.state.location;
+  await router.navigate({
+    to: '/login',
+    search: loggedOut ? {loggedOut: true, redirect: href} : {},
+    replace: true,
+  });
   queryClient.clear();
 }

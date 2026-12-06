@@ -57,12 +57,14 @@ test('logging out opens the login page, without the logged-out message or an err
 
 test('after logging out, Back asks for a login again instead of showing the old user', async () => {
   const router = await renderAsMia();
+  await act(() => router.navigate({to: '/new'}));
   await logOut();
   await screen.findByRole('heading', {level: 1, name: 'It’s good to have you back!'});
 
   act(() => router.history.back());
 
-  // The list checked the session again and sent the user to the login page, to come back after.
+  // The login page replaced the page logged out from, so Back goes to the list. It checked the
+  // session again and sent the user to the login page, to come back after.
   await waitFor(() => expect(router.state.location.href).toBe('/login?redirect=%2F'));
   expect(screen.queryByText('mia.k')).not.toBeInTheDocument();
   expect(screen.getByRole('heading', {level: 1})).toHaveTextContent('It’s good to have you back!');

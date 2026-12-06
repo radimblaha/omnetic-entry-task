@@ -14,7 +14,8 @@ async function renderLoggedIn() {
 }
 
 test.each([
-  [true, {loggedOut: true}],
+  // After a 401, the login page leads back to the page the user was on (ADR-016).
+  [true, {loggedOut: true, redirect: '/'}],
   [false, {}],
 ])(
   'ending the session (loggedOut: %s) from a page behind the login opens the login page',
@@ -60,5 +61,23 @@ test('a 401 from any request while logged in ends the session with the message',
   );
 
   await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
-  expect(router.state.location.search).toEqual({loggedOut: true});
+  expect(router.state.location.search).toEqual({loggedOut: true, redirect: '/'});
+});
+
+test('the login page replaces the page that lost its session, so Back does not repeat the message', async () => {
+  const {api, router, queryClient} = await renderLoggedIn();
+  await act(() => router.navigate({to: '/todos/$key', params: {key: 'ZEN00001'}, search: {}}));
+  Object.assign(api, loggedOut);
+
+  await act(() => endSession(queryClient, router, {loggedOut: true}));
+  await waitFor(() =>
+    expect(router.state.location.href).toBe('/login?loggedOut=true&redirect=%2Ftodos%2FZEN00001')
+  );
+
+  act(() => router.history.back());
+
+  // Back went to the list, which checked the session and opened the login page again, now
+  // without the message.
+  await waitFor(() => expect(router.state.location.href).toBe('/login?redirect=%2F'));
+  expect(screen.queryByText(/logged out/)).not.toBeInTheDocument();
 });
