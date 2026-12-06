@@ -1,14 +1,18 @@
 {
   "app.title": "Zentask",
   "app.pageTitle": "{{page}} - Zentask",
+  "app.loading": "Loading…",
   "auth.username": "Username",
   "auth.password": "Password",
+  "auth.tooManyAttempts": "Too many attempts. Please wait a moment and try again.",
   "login.title": "Log in",
   "login.heading": "It’s good to have you back!",
   "login.intro": "Welcome to our secure portal! To access the full functionality of our app, kindly provide your credentials below. Your privacy is our priority.",
   "login.submit": "Log in",
+  "login.failed": "Incorrect username or password.",
   "login.noAccount": "Don’t have an account?",
   "login.registerLink": "Register",
+  "login.loggedOut": "You've been logged out. Please log in again.",
   "register.title": "Register",
   "register.heading": "Create your account!",
   "register.intro": "Welcome to Zentask! Pick a username and password to start organising your tasks.",
@@ -56,5 +60,13 @@
   "passwordField.hide": "Hide password",
   "toast.label": "Notification",
   "toast.viewportLabel": "Notifications ({hotkey})",
-  "toast.close": "Close"
+  "toast.close": "Close",
+  "startup.retry": "Try again",
+  "error.network": "We couldn't reach Zentask. Check your connection and try again.",
+  "error.generic": "Something went wrong. Please try again.",
+  "validation.mandatory": "The field is mandatory",
+  "validation.usernameLength": "Use 3 to 32 characters.",
+  "validation.usernameCharacters": "Use only lowercase letters a–z, digits and . _ -, starting and ending with a letter or digit.",
+  "validation.passwordTooShort": "Use at least 15 characters.",
+  "validation.passwordTooLong": "Use at most 128 characters."
 }

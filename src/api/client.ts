@@ -2,7 +2,7 @@
 import {getFieldErrors, parseProblem} from './problem';
 import type {Credentials, CreateTodoRequest, Problem, Todo, UpdateTodoRequest, User} from './types';
 
-/** An error response of the API. A network failure is not an `ApiError`: `fetch` rejects. */
+/** An error response of the API. A request that got no response is a `NetworkError`. */
 export class ApiError extends Error {
   readonly status: number;
   readonly problem: Problem;
@@ -20,6 +20,22 @@ export class ApiError extends Error {
 
 export function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError;
+}
+
+/**
+ * A request that got no response: `fetch` rejected (offline, the server unreachable, CORS). Its
+ * own class, so that it is not mistaken for any other error, such as a bug that throws a
+ * `TypeError` too. The original error is the `cause`.
+ */
+export class NetworkError extends Error {
+  constructor(cause: unknown) {
+    super('The request got no response.', {cause});
+    this.name = 'NetworkError';
+  }
+}
+
+export function isNetworkError(error: unknown): error is NetworkError {
+  return error instanceof NetworkError;
 }
 
 /** The session is missing or over (ADR-018). Callers decide what a 401 means where they are. */
@@ -50,7 +66,12 @@ export async function request<T>(method: Method, path: string, body?: unknown): 
     init.body = JSON.stringify(body);
   }
 
-  const response = await fetch(`/api${path}`, init);
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, init);
+  } catch (error) {
+    throw new NetworkError(error);
+  }
   if (!response.ok) {
     const problemBody = await readJson(response);
     throw new ApiError(parseProblem(problemBody, response.status, response.statusText));

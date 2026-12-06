@@ -33,3 +33,9 @@ export const fullWidthOnMobile = 'max-[480px]:w-full';
  * the weight and the line height.
  */
 export const todoKeyClass = 'font-mono text-tiny leading-[normal] font-base text-text-tertiary';
+
+/** An error message in the prototype's `.hint` style: small, in the error color. */
+export const errorText = 'text-caption text-text-danger';
+
+/** Guidance or a notice in the hint style of the fields, in the secondary text color. */
+export const hintText = 'text-caption text-text-secondary';

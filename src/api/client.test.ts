@@ -1,4 +1,4 @@
-import {ApiError, api, isUnauthorized} from './client';
+import {ApiError, api, isApiError, isNetworkError, isUnauthorized} from './client';
 
 // jsdom has no `fetch`; each test gives it the response it needs.
 const fetchMock = jest.fn();
@@ -87,4 +87,16 @@ test('tells a 401 apart', async () => {
   const error = await api.me().catch((e) => e);
 
   expect(isUnauthorized(error)).toBe(true);
+});
+
+test('a request that gets no response throws a NetworkError, not an ApiError', async () => {
+  const failure = new TypeError('Failed to fetch');
+  fetchMock.mockRejectedValueOnce(failure);
+
+  const error = await api.me().catch((e) => e);
+
+  expect(isNetworkError(error)).toBe(true);
+  expect(isApiError(error)).toBe(false);
+  expect(error.cause).toBe(failure);
+  expect(isNetworkError(new TypeError('x is undefined'))).toBe(false);
 });

@@ -1,19 +1,13 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
-import {QueryClientProvider} from '@tanstack/react-query';
-import {RouterProvider} from '@tanstack/react-router';
-import {createQueryClient} from './api/queryClient';
-import {createAppRouter} from './router';
+import {AppProviders, createApp} from './AppProviders';
 import './i18n/i18n';
 import './index.css';
 
-const queryClient = createQueryClient();
-const router = createAppRouter({queryClient});
+const {queryClient, router} = createApp();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
+    <AppProviders queryClient={queryClient} router={router} />
   </StrictMode>
 );

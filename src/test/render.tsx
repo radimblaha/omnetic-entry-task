@@ -1,7 +1,6 @@
 // Rendering helpers for tests that need the router.
 import type {ReactNode} from 'react';
-import {render} from '@testing-library/react';
-import {QueryClient} from '@tanstack/react-query';
+import {render, screen, within} from '@testing-library/react';
 import {
   RouterProvider,
   createMemoryHistory,
@@ -9,16 +8,28 @@ import {
   createRouter,
 } from '@tanstack/react-router';
 import '../i18n/i18n';
-import {createAppRouter} from '../router';
+import {AppProviders, createApp} from '../AppProviders';
+import {loggedInAs, mockApi, type MockRoutes} from './apiMock';
 
-/** The whole app at `path`; the returned router tells where it went. */
-export function renderApp(path: string) {
-  const router = createAppRouter(
-    {queryClient: new QueryClient()},
-    createMemoryHistory({initialEntries: [path]})
-  );
-  render(<RouterProvider router={router} />);
+/**
+ * The whole app at `path`, against a fake API (`api`, see `mockApi`); by default the test user
+ * is logged in and nothing else answers. The returned router tells where it went; its context
+ * has the query client. Failed queries are not retried, so errors show at once.
+ */
+export function renderApp(path: string, {api = loggedInAs()}: {api?: MockRoutes} = {}) {
+  mockApi(api);
+  const {queryClient, router} = createApp(createMemoryHistory({initialEntries: [path]}));
+  queryClient.setDefaultOptions({queries: {retry: false}});
+  render(<AppProviders queryClient={queryClient} router={router} />);
   return router;
+}
+
+/**
+ * The error toast, found in the notifications region: Radix also copies its text into a hidden
+ * live region, and a page can have list items of its own.
+ */
+export function findToast() {
+  return within(screen.getByRole('region', {name: /^Notifications/})).findByRole('listitem');
 }
 
 /** One component on a page of its own, for components with links or navigation. */
