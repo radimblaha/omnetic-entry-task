@@ -107,6 +107,19 @@ describe('when the API cannot be reached at start', () => {
     expect(screen.queryByText(unreachable)).not.toBeInTheDocument();
   });
 
+  test.each<[string, MockRoutes['x']]>([
+    ['a 403', {status: 403, body: problem(403)}],
+    // A bug, not the network: the API answers, but the page cannot show the answer.
+    ['an answer the page cannot show', {status: 200, body: null}],
+  ])('%s shows the start-up page with the generic message', async (_, answer) => {
+    renderApp('/', {api: {'GET /api/me': answer}});
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Something went wrong. Please try again.'
+    );
+    expect(screen.queryByText(unreachable)).not.toBeInTheDocument();
+  });
+
   test.each(['/', '/login', '/register'])(
     '%s shows a loading state while the session is checked',
     async (path) => {

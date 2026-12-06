@@ -1,18 +1,22 @@
-import {useRouter} from '@tanstack/react-router';
+import {useRouter, type ErrorComponentProps} from '@tanstack/react-router';
 import {useTranslation} from 'react-i18next';
+import {isApiError, isNetworkError} from '../api/client';
 import {Button} from '../components/Button';
 import {Card} from '../components/Card';
 import {Logo} from '../components/Logo';
 import {pageWrap} from '../components/styles';
 
 /**
- * Shown when the app cannot start: checking the session (`GET /api/me`) failed with a network
- * error or a 5xx, so it is neither logged in nor out (ADR-026). The prototype has no such page;
- * it uses the login page's logo and card. "Try again" runs the check again.
+ * Shown when the app cannot start: checking the session (`GET /api/me`) failed, so it is neither
+ * logged in nor out (ADR-026). It is the root route's error page, so it also catches any other
+ * error a page throws. "We couldn't reach Zentask" only when the API could not be reached or
+ * failed (a 5xx); the generic message for anything else, such as a bug. The prototype has no
+ * such page; it uses the login page's logo and card. "Try again" loads the page again.
  */
-export function StartupErrorPage() {
+export function StartupErrorPage({error}: ErrorComponentProps) {
   const {t} = useTranslation();
   const router = useRouter();
+  const unreachable = isNetworkError(error) || (isApiError(error) && error.status >= 500);
 
   return (
     <div className={pageWrap}>
@@ -22,7 +26,7 @@ export function StartupErrorPage() {
         </div>
         <Card>
           <p role="alert" className="text-small">
-            {t('error.network')}
+            {t(unreachable ? 'error.network' : 'error.generic')}
           </p>
           <Button className="mt-4" onClick={() => void router.invalidate()}>
             {t('startup.retry')}
