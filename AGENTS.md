@@ -25,6 +25,7 @@ Full-stack todo app "Zentask", built as the Omnetic entry task.
 - `src/`: React + TypeScript frontend source
 - `src/theme/tokens.ts`: design tokens (colors, typography)
 - `prototype/index.html`: clickable prototype with mocked data (the design to match)
+- `docs/architecture.md`: the architecture as built: structure, request pipeline, database schema, API
 - `docs/analysis/`: analysis of the original scaffold and implementation recommendations
 - `docs/decisions.md`: decision log (ADR) and the tracker of open decisions
 
@@ -52,6 +53,7 @@ There is no pre-commit hook or CI, so run the checks yourself. Code generated or
 
 - Commits, documentation and pull requests are written in English.
 - Decisions and open questions are tracked in [docs/decisions.md](./docs/decisions.md). Follow the decided ones.
+- **Keep [docs/architecture.md](./docs/architecture.md) up to date.** It describes the current state, so a change to the structure, the request pipeline, the database schema, the API or the frontend's routes and data flow updates it in the same pull request. It says what is built; the reasons stay in the decision log, linked by ADR number.
 - **Always cite the source** of anything taken from outside the repository (quotes, numbers, benchmarks, claims from documentation, articles or other websites): link it right where it is used. Only cite what you have actually read, and if a claim is your own reasoning or untested, say so.
 
 ## Sensitive data
@@ -69,5 +71,6 @@ Do not put the owner's personal details into code, documentation, commit message
 ## Before you start
 
 - Read [README.task.md](./README.task.md).
+- Read [docs/architecture.md](./docs/architecture.md) for how the app is built.
 - Look at [prototype/index.html](./prototype/index.html) for the UI.
 - Read [docs/analysis/](./docs/analysis/) for known pitfalls of the scaffold.

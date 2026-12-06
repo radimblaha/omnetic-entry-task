@@ -52,7 +52,7 @@ docker compose exec php bin/console cache:clear
 
 ## OpenAPI schema
 
-Generated from the code by NelmioApiDocBundle (ADR-011), served by the running backend:
+Generated from the code by NelmioApiDocBundle (ADR-011), served by the running backend. An overview of the endpoints and their rules is in [docs/architecture.md](./docs/architecture.md#api).
 
 - Swagger UI: `http://localhost:8000/api/doc`
 - JSON: `http://localhost:8000/api/doc.json`
@@ -71,6 +71,7 @@ Generated from the code by NelmioApiDocBundle (ADR-011), served by the running b
 - [docs/analysis/04-router-comparison.md](./docs/analysis/04-router-comparison.md): TanStack Router and React Router compared on the scaffold, with measurements
 - [docs/analysis/05-login-session-and-csrf.md](./docs/analysis/05-login-session-and-csrf.md): login, session renewal, attempt limits and the CSRF check, tested on the running stack and in the browser
 - [docs/analysis/06-forms-with-the-react-compiler.md](./docs/analysis/06-forms-with-the-react-compiler.md): React Hook Form and Zod in code compiled by the React Compiler, tested in Jest and Chromium, with two patterns that break
+- [docs/architecture.md](./docs/architecture.md): the architecture as built, with the database schema and the API
 - [docs/decisions.md](./docs/decisions.md): decision log (ADR) and the tracker of open decisions
 - [docs/plan.md](./docs/plan.md): implementation plan, in phases
 - [prototype/index.html](./prototype/index.html): the clickable prototype (the design to match)
